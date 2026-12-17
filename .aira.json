@@ -1,0 +1,6 @@
+{
+  "jira": {
+    "project": "CA"
+  },
+  "quality": "mvn -q -f demo/pom.xml clean verify && python tests/check.py && python demo/check_lineage.py"
+}
