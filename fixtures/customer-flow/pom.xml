@@ -1,0 +1,1 @@
+<project><modelVersion>4.0.0</modelVersion><groupId>demo</groupId><artifactId>customer-flow</artifactId><version>1</version><properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target></properties><packaging>pom</packaging><modules><module>api</module><module>persistence</module><module>service</module></modules></project>

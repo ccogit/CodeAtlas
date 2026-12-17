@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>CodeAtlas · Java Explorer</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f6fa;--card:#fff;--fg:#15253d;--sub:#52647c;--line:#d6dfea;--ink:#3555cb;--low:#e9eeff;--dot:#d5ddea}
+body.dark{--bg:#101724;--card:#172237;--fg:#e4ecfc;--sub:#a7bad5;--line:#32445d;--ink:#9cafff;--low:#263762;--dot:#27364c}
+body{margin:0;color:var(--fg);background:var(--bg);font:14px/1.5 system-ui,sans-serif}
+header,nav,.tools,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,nav,aside{background:var(--card);padding:12px 18px;border-bottom:1px solid var(--line)}
+header strong{font-size:21px;letter-spacing:-.8px;margin-right:10px}
+.logo{background:#3555cb;color:white;padding:5px 9px;border-radius:10px;font:700 18px monospace}
+button,input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:7px 11px;color:inherit;background:var(--card);cursor:pointer}
+input{cursor:text;width:225px}
+button:hover,button.active,button:focus-visible{background:var(--low);color:var(--ink);border-color:var(--ink)}
+small,.muted{color:var(--sub);font-size:12px}
+.push{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 302px;flex:1;min-height:0}
+body{display:flex;flex-direction:column;height:100dvh}
+article{position:relative;min-height:0;background-image:radial-gradient(var(--dot) 1px,transparent 1px);background-size:18px 18px}
+aside{overflow:auto;border-left:1px solid var(--line);overflow-wrap:anywhere}
+h2{font-size:18px;margin:6px 0 12px}
+h3{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;margin:20px 0 8px;color:var(--sub)}
+svg{width:100%;height:100%;touch-action:none;cursor:grab}
+svg g[role],.edge{cursor:pointer}
+.tools{position:absolute;bottom:15px;left:15px}
+#count{position:absolute;top:14px;left:16px;background:var(--card);padding:6px 10px;border-radius:7px;pointer-events:none}
+#results{position:absolute;z-index:5;max-height:50vh;overflow:auto;width:min(460px,90vw);box-shadow:0 12px 32px #0002;background:var(--card)}
+#results button,aside button{display:block;width:100%;text-align:left;margin:3px 0;overflow-wrap:anywhere}
+code{font:12px/1.6 monospace;white-space:pre-wrap}
+summary{cursor:pointer}
+@media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-top:1px solid var(--line)}nav,header{padding:7px}header small{display:none}body{min-height:650px}}
+</style>
+<header><span class="logo">λ</span><strong>CodeAtlas</strong><small>JAVA EXPLORER</small>
+<div style="position:relative"><input id="search" placeholder="Symbol suchen     /" aria-label="Symbol suchen" autocomplete="off"><div id="results"></div></div>
+<button class="push" id="diag">Hinweise</button><button id="theme">Hell / Dunkel</button><button id="save">SVG ↓</button></header>
+<nav><select id="view" aria-label="Ansicht"></select>
+<button id="all">Übersicht</button><button id="upstream">← Herkunft</button><button id="downstream">Verwendung →</button><button id="path">Pfad wählen</button><button id="link" class="push">Direktlink</button></nav>
+<main><article><svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Interaktive Projektkarte"></svg><small id="count"></small>
+<div class="tools"><button id="minus">−</button><button id="fit">Einpassen</button><button id="plus">+</button></div></article>
+<aside id="panel"></aside></main>
+<script>
+const data=/*GRAPH*/;
+const $=id=>document.getElementById(id), svg=$('map'), panel=$('panel');
+const nodes=new Map(data.nodes.map(n=>[n.id,n]));
+const kinds={module:'architecture',class:'class',method:'method',field:'flow'};
+const mode=n=>kinds[n.kind]||'flow';
+const structural=['CALLS','DEPENDS_ON','MODULE','DECLARES'];
+const views={architecture:'Module',class:'Klassen',method:'Aufrufe',flow:'Attributfluss'};
+const captions={GUARD:'Bedingung',HTTP:'Eingabe',READ:'Lesen',WRITE:'Schreiben',AUDIT:'Ausgabe',DB:'Datenbank',PARAM:'Parameter',ASSIGN:'Zuweisung',TRANSFORM:'Verarbeitung',RETURN:'Rückgabe',UNKNOWN:'Offene Grenze',POSSIBLE:'Alternative',CONST:'Konstante',NEW:'Objekt',class:'Klasse',method:'Methode',module:'Modul'};
+const tone=k=>['DB','AUDIT'].includes(k)?'#14946f':['WRITE','TRANSFORM','POSSIBLE','UNKNOWN'].includes(k)?'#d58029':'#647bea';
+for(const [v,title] of Object.entries(views)){
+ if(data.nodes.some(n=>mode(n)===v)) $('view').add(new Option(title,v));
+}
+let view=data.view, focus='',reach='',target='',picking=false,scope='',shown=[],edges=[],box=[0,0,800,400],bounds=box;
+const color=k=>getComputedStyle(document.body).getPropertyValue('--'+k).trim();
+function elem(parent,tag,text,cb){
+ const el=document.createElement(tag); el.textContent=text; parent.append(el);
+ if(cb) el.onclick=cb;
+ return el;
+}
+function make(tag,attrs,parent=svg,text=''){
+ const e=document.createElementNS(svg.namespaceURI,tag);
+ for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v);
+ e.textContent=text;parent.append(e);return e;
+}
+function neighbors(es,back=false){
+ const adj=new Map();
+ for(const e of es){
+  const [a,b]=back?[e.b,e.a]:[e.a,e.b];
+  if(!adj.has(a)) adj.set(a,[]);
+  adj.get(a).push(b);
+ }
+ return adj;
+}
+function walk(starts,es,back=false,end=''){
+ const adj=neighbors(es,back), prev=new Map(starts.map(x=>[x,null])), q=[...starts];
+ for(let i=0;i<q.length;i++){
+  const a=q[i];
+  if(a===end) break;
+  for(const b of adj.get(a)||[]) if(!prev.has(b)){prev.set(b,a);q.push(b)}
+ }
+ if(!end) return [...prev.keys()];
+ if(!prev.has(end)) return [];
+ const path=[]; for(let id=end;id;id=prev.get(id)) path.push(id);
+ return path.reverse();
+}
+function reset(){focus=reach=target=scope='';picking=false}
+function pick(id){
+ if(picking && focus && mode(nodes.get(id))===view && nodes.get(id).kind!=='field'){
+  target=id;reach='route';picking=false;
+ }else{
+  reset(); focus=id;view=mode(nodes.get(id));
+ }
+ render();
+}
+function inspect(n){
+ panel.replaceChildren();
+ elem(panel,'h3',captions[n.kind]||n.kind);
+ elem(panel,'h2',n.label);
+ elem(panel,'code',n.field||n.id);
+ elem(panel,'h3','Fundstelle');elem(panel,'code',n.at);
+ if(['DB','HTTP','AUDIT'].includes(n.kind)) elem(panel,'p','Regelbasiert · Konvention v1. Kein Nachweis einer Laufzeitausführung.');
+ if(mode(n)==='flow' && n.kind!=='field'){
+  const context=n.method;
+  elem(panel,'h3','Methodenkontext');elem(panel,'code',context);
+  if(nodes.has(context))elem(panel,'button','Zur Methode',()=>pick(context));
+ }
+ if(n.kind==='UNKNOWN') elem(panel,'p','Unaufgelöster Aufruf. Der belegte Wertpfad endet hier.');
+ if(n.kind==='field' || n.field) {
+  elem(panel,'h3','Zugriffe');
+  for(const x of data.nodes.filter(x=>x.field===n.field && x.kind!=='field').slice(0,50))
+   elem(panel,'button',x.kind+' · '+x.at,()=>pick(x.id));
+ }
+ const children=data.edges.filter(e=>e.a===n.id && e.kind==='DECLARES');
+ if(children.length) elem(panel,'h3','Enthaltene Symbole');
+ for(const e of children.slice(0,50)) elem(panel,'button',nodes.get(e.b).label,()=>pick(e.b));
+ if(n.kind==='method') elem(panel,'button','Wertfluss der Methode',()=>{reset();view='flow';scope=n.id;render()});
+ for(const back of [true,false]){
+  const list=edges.filter(e=>(back?e.b:e.a)===n.id);
+  if(list.length) elem(panel,'h3',back?'Eingehend':'Ausgehend');
+  for(const e of list.slice(0,50)){
+   const id=back?e.a:e.b;
+   elem(panel,'button',nodes.get(id).label+' · '+e.kind,()=>pick(id));
+  }
+ }
+}
+function overview(){
+ panel.replaceChildren();elem(panel,'h3','Projektübersicht');
+ elem(panel,'h2',data.title||views[view]);
+ elem(panel,'p','Symbol auswählen oder mit / suchen. Herkunft und Verwendung folgen den gerichteten Kanten.');
+ for(const [k,name] of [['HTTP','Quelle / Symbol'],['TRANSFORM','Verarbeitung'],['DB','Ziel']]){
+  const p=elem(panel,'div','●  '+name);p.style.color=tone(k);
+ }
+ elem(panel,'h3','Sichtbare Knoten');
+ for(const n of shown) elem(panel,'button',n.label,()=>pick(n.id));
+}
+function setBox(b){box=b;svg.setAttribute('viewBox',b.join(' '))}
+function zoom(f){const [x,y,w,h]=box;setBox([x+w*(1-f)/2,y+h*(1-f)/2,w*f,h*f])}
+function render(){
+ $('view').value=view;
+ $('path').textContent=picking?'Ziel anklicken …':'Pfad wählen';
+ for(const id of ['upstream','downstream','path']){
+  $(id).disabled=!focus;
+  $(id).classList.toggle('active',reach===id);
+ }
+ const edgeKind={architecture:'MODULE',class:'DEPENDS_ON',method:'CALLS'}[view];
+ edges=data.edges.filter(e=>edgeKind?e.kind===edgeKind:!structural.includes(e.kind));
+ const selected=nodes.get(focus);
+ let list=data.nodes.filter(n=>mode(n)===view && n.kind!=='field' && (!scope||n.method===scope));
+ const seeds=selected?.kind==='field'?list.filter(n=>n.field===focus).map(n=>n.id):focus?[focus]:[];
+ if(reach || selected?.kind==='field'){
+  const ids=reach?walk(seeds,edges,reach==='upstream',target):
+     [...new Set([...walk(seeds,edges,true),...walk(seeds,edges)])];
+  list=ids.map(id=>nodes.get(id));
+ }else if(focus){
+  const near=new Set([focus,...walk(seeds,edges),...walk(seeds,edges,true)]);
+  list.sort((a,b)=>Number(b.id===focus)-Number(a.id===focus)||Number(near.has(b.id))-Number(near.has(a.id)));
+ }
+ if(picking && seeds.length) {
+  list=walk(seeds,edges).map(id=>nodes.get(id));
+ }
+ const total=list.length;
+ shown=list.slice(0,180);
+ const ids=new Set(shown.map(n=>n.id));
+ const unique=new Map();
+ for(const e of edges) if(ids.has(e.a)&&ids.has(e.b)){
+  const key=JSON.stringify([e.a,e.b]);
+  if(!unique.has(key)) unique.set(key,[]);
+  unique.get(key).push(e);
+ }
+ const lines=[...unique.values()];
+ const adj=neighbors(lines.map(l=>l[0])),degree=new Map(shown.map(n=>[n.id,0]));
+ for(const [e] of lines) degree.set(e.b,degree.get(e.b)+1);
+ const queue=[...ids].filter(i=>!degree.get(i)),level=new Map();
+ for(const i of queue) level.set(i,0);
+ for(const a of queue) for(const b of adj.get(a)||[]){
+  level.set(b,Math.max(level.get(b)||0,level.get(a)+1));
+  degree.set(b,degree.get(b)-1);
+  if(!degree.get(b)) queue.push(b);
+ }
+ const layers=new Map(),coords=new Map();
+ for(const n of shown){
+  const k=level.get(n.id)||0;
+  if(!layers.has(k)) layers.set(k,[]);
+  layers.get(k).push(n);
+ }
+ const lanes=Math.max(1,...[...layers.values()].map(l=>l.length));
+ const cols=Math.max(1,Math.min(4,Math.ceil(Math.sqrt(shown.length))));
+ const fold=layers.size===1 && lanes>4;
+ if(fold){
+  layers.clear();
+  shown.forEach((n,i)=>{const k=Math.floor(i/cols);if(!layers.has(k))layers.set(k,[]);layers.get(k).push(n)});
+ }
+ const width=(fold?cols:lanes)*248;
+ const height=(Math.max(0,...layers.keys())+1)*124;
+ svg.replaceChildren();
+ const marker=make('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'});
+ make('path',{d:'M0 0 L8 4 L0 8Z',fill:'#889bb6'},marker);
+ for(const [k,row] of layers) row.forEach((n,j)=>coords.set(n.id,[width/2+(j-(row.length-1)/2)*248, k*124+16]));
+ for(const group of lines){
+  const e=group[0], [x,y]=coords.get(e.a),[u,v]=coords.get(e.b),mid=(y+66+v)/2;
+  const d=v>y?'M'+x+' '+(y+66)+' C'+x+' '+mid+' '+u+' '+mid+' '+u+' '+v:
+    'M'+x+' '+(y+66)+' Q'+(x+140)+' '+(y+146)+' '+u+' '+(v+66);
+  const line=make('path',{d,fill:'none',stroke:'#889bb6','stroke-width':2,'marker-end':'url(#arrow)',class:'edge'});
+  make('title',{},line,e.kind+' · '+e.at);
+  const hit=make('path',{d,fill:'none',stroke:'transparent','stroke-width':15,class:'edge'});
+  hit.onclick=()=>{panel.replaceChildren();elem(panel,'h2',nodes.get(e.a).label+' → '+nodes.get(e.b).label);
+    for(const z of group){elem(panel,'h3',z.kind);elem(panel,'code',z.at)}};
+ }
+ for(const n of shown){
+  const [x,y]=coords.get(n.id),active=seeds.includes(n.id)||n.id===target;
+  const g=make('g',{transform:'translate('+(x-108)+' '+y+')',role:'button',tabindex:0,'aria-label':n.label});
+  make('title',{},g,n.id);
+  make('rect',{width:216,height:66,rx:11,fill:color(active?'low':'card'),stroke:color(active?'ink':'line'),'stroke-width':active?2.5:1.5},g);
+  make('circle',{cx:16,cy:18,r:4,fill:tone(n.kind)},g);
+  make('text',{x:27,y:22,fill:color('sub'),'font-family':'sans-serif','font-size':11},g,captions[n.kind]||n.kind);
+  make('text',{x:13,y:47,fill:color('fg'),'font-family':'monospace','font-weight':600,'font-size':13},g,n.label.length>24?n.label.slice(0,23)+'…':n.label);
+  g.onclick=()=>pick(n.id);g.onkeydown=e=>{if(e.key==='Enter')pick(n.id)};
+ }
+ $('count').textContent=total?shown.length+' / '+total+' Knoten · '+lines.length+' Verbindungen'+(total>180?' · begrenzt':''):'Keine Treffer in dieser Ansicht';
+ bounds=[-35,-48,width+70,height+100];setBox(bounds);
+ if(height>1100 && width<1050 && svg.clientWidth>600){
+  const center=coords.get(focus)||coords.get(seeds[0])||[width/2,16];
+  setBox([width/2-460,Math.max(-48,Math.min(height-650,center[1]-320)),920,740]);
+ }
+ if(selected) inspect(selected);else overview();
+ if(height>1100)elem(panel,'p','Karte ziehen oder mit „Einpassen“ den gesamten Verlauf anzeigen.');
+ if(target) elem(panel,'h2',total?'Pfad · '+total+' Schritte':'Kein modellierter Pfad');
+}
+$('view').onchange=e=>{reset();view=e.target.value;render()};
+$('all').onclick=()=>{reset();render()};
+for(const way of ['upstream','downstream']) $(way).onclick=()=>{reach=way;target='';picking=false;render()};
+$('path').onclick=()=>{picking=!picking;reach=target='';render()};
+$('theme').onclick=()=>{document.body.classList.toggle('dark');render()};
+$('fit').onclick=()=>setBox(bounds);
+$('plus').onclick=()=>zoom(.8);$('minus').onclick=()=>zoom(1.25);
+svg.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.88)};
+let drag;
+svg.onpointerdown=e=>{if(e.target===svg){drag=[e.clientX,e.clientY,...box];svg.setPointerCapture(e.pointerId)}};
+svg.onpointermove=e=>{if(!drag)return;const [x,y,a,b,w,h]=drag,s=Math.max(w/svg.clientWidth,h/svg.clientHeight);setBox([a+(x-e.clientX)*s,b+(y-e.clientY)*s,w,h])};
+svg.onlostpointercapture=()=>drag=null;
+$('diag').textContent='Hinweise · '+data.diagnostics.length;
+$('diag').onclick=()=>{panel.replaceChildren();elem(panel,'h2','Analysegrenzen');elem(panel,'p','Statische Analyse. Keine Garantie für Vollständigkeit oder tatsächliche Ausführung.');
+ for(const [at,msg] of data.diagnostics){elem(panel,'p',msg);elem(panel,'code',at)}};
+$('search').oninput=e=>{
+ const q=e.target.value.toLowerCase(),results=$('results');results.replaceChildren();if(!q)return;
+ const items=data.nodes.filter(n=>(n.label+' '+n.field+' '+(n.method||n.id)).toLowerCase().includes(q));
+ items.sort((a,b)=>Number(b.kind==='field')-Number(a.kind==='field'));
+ for(const n of items.slice(0,40))elem(results,'button',n.kind+' · '+(n.field||n.label)+' · '+n.at,()=>{results.replaceChildren();e.target.value='';pick(n.id)});
+};
+document.onkeydown=e=>{
+ if(e.key==='Escape'){$('results').replaceChildren();picking=false;render()}
+ if(e.target.tagName==='INPUT')return;
+ if(e.key==='/'){e.preventDefault();$('search').focus()}
+ if(e.key==='0')setBox(bounds);
+ if(e.key==='+')zoom(.8);if(e.key==='-')zoom(1.25);
+};
+$('link').onclick=()=>{location.hash=new URLSearchParams({view,focus,reach,target,scope}).toString();$('link').textContent='In Adresszeile ✓'};
+function restore(){
+ const h=new URLSearchParams(location.hash.slice(1));reset();
+ view=Object.hasOwn(views,h.get('view'))?h.get('view'):data.view;
+ if(nodes.has(h.get('focus'))){focus=h.get('focus');view=mode(nodes.get(focus))}
+ if(nodes.has(h.get('target')))target=h.get('target');
+ if(nodes.has(h.get('scope')))scope=h.get('scope');
+ if(['upstream','downstream','route'].includes(h.get('reach')))reach=h.get('reach');
+ render();
+ if(h.get('focus')&&!focus)elem(panel,'p','Symbol in dieser Revision nicht vorhanden.');
+}
+window.onhashchange=restore;
+$('save').onclick=()=>{
+ const clone=svg.cloneNode(true);clone.setAttribute('viewBox',bounds.join(' '));
+ clone.setAttribute('width',bounds[2]);clone.setAttribute('height',bounds[3]);
+ const a=document.createElement('a');a.download='codeatlas.svg';
+ a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+restore();
+</script>
+</html>

@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Offline CLI and graph storage for CodeAtlas."""
+import argparse
+import hashlib
+from graph import diagnose, archify
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict, deque
+
+HOME = Path(__file__).resolve().parent
+STRUCTURE = {'DECLARES','MODULE','DEPENDS_ON','CALLS'}
+KINDS = {'class','method','module','field'}
+SKIP = {'.git','.gradle','.idea','target','build','node_modules','.atlas','out'}
+
+
+def write(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data.encode())
+    os.replace(tmp.name, path)
+
+
+def encode(x):
+    return json.dumps(x, ensure_ascii=False, sort_keys=True, separators=(',',':'))
+
+
+def validate(g):
+    ids = {n['id'] for n in g['nodes']}
+    if g['version'] != 1 or len(ids) != len(g['nodes']):
+        raise ValueError('Schema oder IDs ungültig')
+    for n in g['nodes']:
+        if not n['id'] or not n['kind'] or not isinstance(n['label'], str):
+            raise ValueError('Knoten ungültig')
+    for e in g['edges']:
+        if e['a'] not in ids or e['b'] not in ids or not e['kind']:
+            raise ValueError('Ungültige Kante '+str(e))
+
+
+def scan(a):
+    root = Path(a.root).resolve()
+    files = []
+    for path, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP)
+        for name in sorted(names):
+            p = Path(path)/name
+            if not p.is_symlink() and name.endswith('.java') and name!='module-info.java':
+                files.append(p)
+    if not files:
+        raise ValueError('Keine Java-Quellen gefunden')
+    out = Path(a.out)
+    out.mkdir(exist_ok=True, parents=True)
+    db = out/'index.sqlite'
+    digest = hashlib.sha256((HOME/'Atlas.java').read_bytes()+Path(__file__).read_bytes())
+    digest.update((HOME/'graph.py').read_bytes())
+    digest.update(subprocess.check_output(['java','-version'],stderr=subprocess.STDOUT))
+    for p in files:
+        if '\n' in str(p):
+            raise ValueError('Zeilenumbruch im Dateinamen')
+        digest.update(encode([str(p.relative_to(root)),hashlib.sha256(p.read_bytes()).hexdigest()]).encode())
+        for d in p.relative_to(root).parents:
+            if any((root/d/n).is_file() for n in ['pom.xml','build.gradle','build.gradle.kts']):
+                digest.update(str(d).encode())
+                break
+    key = digest.hexdigest()
+    if not a.classpath and not a.force and db.exists() and (out/'graph.json').exists():
+        old = json.loads((out/'graph.json').read_text())
+        if old.get('digest')==key and load(out)==old:
+            print('Unverändert · Index wiederverwendet')
+            return
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        src = Path(folder)/'sources'
+        src.write_text(''.join(str(p)+'\n' for p in files))
+        nodes,edges,notes = {},set(),set()
+        with (Path(folder)/'records').open('w+') as stream:
+            subprocess.run(['java','-Dfile.encoding=UTF-8',str(HOME/'Atlas.java'),str(root),str(src),
+                            a.classpath or str(Path(folder).resolve())],stdout=stream,check=True)
+            stream.seek(0)
+            for line in stream:
+                tag,*v = [re.sub(r'\\([nrt\\])',lambda m: {'n':'\n','r':'\r','t':'\t','\\':'\\'}[m[1]],s)
+                          for s in line.rstrip('\n').split('\t')]
+                if tag=='N':
+                    nodes[v[0]]=dict(zip(['id','kind','label','field','at'],v))
+                elif tag=='E':
+                    edges.add(tuple(v))
+                elif tag=='D':
+                    notes.add(tuple(v))
+                else:
+                    raise ValueError('Unbekannter Datensatz')
+        # Short occurrence IDs keep context-sensitive call paths out of every edge.
+        aliases={}
+        for i,n in nodes.items():
+            if n['kind'] not in KINDS:
+                occurrence=hashlib.sha256(i.encode()).hexdigest()[:24]
+                aliases[i]='v:'+occurrence
+                n['method']=i.split('@',1)[0].split('>',1)[-1]
+                n['id']=aliases[i]
+        edges={(aliases.get(x,x),aliases.get(y,y),kind,at) for x,y,kind,at in edges}
+        g = dict(version=1, digest=key, nodes=[nodes[i] for i in sorted(nodes)],
+                 edges=[dict(zip(['a','b','kind','at'],e)) for e in sorted(edges)],
+                 diagnostics=[list(d) for d in sorted(notes)])
+        g["diagnostics"].extend(diagnose(g["edges"]))
+        validate(g)
+        tmp = Path(folder)/'index.sqlite'
+        conn = sqlite3.connect(tmp)
+        with conn:
+            conn.executescript('''CREATE TABLE nodes(id TEXT PRIMARY KEY, data TEXT);
+            CREATE TABLE edges(a TEXT,b TEXT,data TEXT);
+            CREATE INDEX forward ON edges(a);
+            CREATE INDEX backward ON edges(b);
+            CREATE TABLE meta(data TEXT);''')
+            conn.executemany('INSERT INTO nodes VALUES (?,?)',((n['id'],encode(n)) for n in g['nodes']))
+            conn.executemany('INSERT INTO edges VALUES (?,?,?)',((e['a'],e['b'],encode(e)) for e in g['edges']))
+            conn.execute('INSERT INTO meta VALUES (?)',(encode({k:g[k] for k in ('diagnostics','digest','version')}),))
+        conn.close()
+        os.replace(tmp,db)
+        write(out/'graph.json',encode(g))
+    print(f"{len(files)} Dateien · {len(nodes)} Knoten · {len(edges)} Kanten · {len(notes)} Hinweise")
+
+
+def load(folder):
+    db = Path(folder)/'index.sqlite'
+    if not db.is_file():
+        raise ValueError('Index fehlt. Zuerst scan ausführen.')
+    conn = sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True)
+    try:
+        g = json.loads(conn.execute('SELECT data FROM meta').fetchone()[0])
+        for table in ('nodes','edges'):
+            g[table] = [json.loads(row[0]) for row in conn.execute('SELECT data FROM '+table+' ORDER BY rowid')]
+        validate(g)
+        return g
+    finally:
+        conn.close()
+
+
+def trace(g,a):
+    matches = sorted({n['field'] for n in g['nodes'] if n['field'] and
+                      a.field in (n['field'],n['field'].split(':',1)[-1],n['field'].split('#')[-1])})
+    if len(matches)!=1:
+        raise ValueError('Feld nicht eindeutig oder unbekannt. Treffer: '+', '.join(matches))
+    seeds = [n['id'] for n in g['nodes'] if n['kind'] not in KINDS and n['field']==matches[0]]
+    if not seeds:
+        raise ValueError('Deklaration ohne modellierte Zugriffe')
+    if len(seeds)>a.limit or a.depth<0:
+        raise ValueError("Zu viele Startstellen oder ungültige Tiefe")
+    keep = set(seeds)
+    for way in (['upstream','downstream'] if a.direction=='both' else [a.direction]):
+        adj = defaultdict(list)
+        for e in g['edges']:
+            if e['kind'] in STRUCTURE:
+                continue
+            x,y = e['a'],e['b']
+            if way=='upstream':
+                x,y = y,x
+            adj[x].append(y)
+        queue = deque((i,0) for i in seeds)
+        seen = set(seeds)
+        while queue:
+            i,depth = queue.popleft()
+            for j in adj[i]:
+                if j in seen:
+                    continue
+                if depth>=a.depth or len(seen)>=a.limit:
+                    g['diagnostics'].append(['Trace','Suchlimit erreicht'])
+                    queue.clear()
+                    break
+                seen.add(j)
+                queue.append((j,depth+1))
+        keep.update(seen)
+    g['nodes'] = [n for n in g['nodes'] if n['id'] in keep]
+    g['edges'] = [e for e in g['edges'] if e['a'] in keep and e['b'] in keep]
+    g['seeds'] = seeds
+    g['title'] = matches[0]
+    validate(g)
+
+
+def main():
+    parser = argparse.ArgumentParser(prog='codeatlas')
+    sub = parser.add_subparsers(dest='cmd',required=True)
+    p = sub.add_parser('scan')
+    p.add_argument('root',nargs='?',default='.')
+    p.add_argument('--offline',action='store_true',help='Standardverhalten')
+    p.add_argument('--classpath',default='')
+    p.add_argument('--force',action='store_true')
+    p.add_argument('--out',default='.atlas')
+    for action in ['trace','report','validate']:
+        p = sub.add_parser(action)
+        p.add_argument('--index',default='.atlas')
+        p.add_argument('--json',action='store_true')
+        if action!='validate':
+            p.add_argument('--out',default=action+'.html')
+            p.add_argument('--archify',action='store_true')
+        if action=='trace':
+            p.add_argument('--field',required=True)
+            p.add_argument('--direction',choices=['upstream','downstream','both'],default='both')
+            p.add_argument('--depth',type=int,default=80)
+            p.add_argument('--limit',type=int,default=2000)
+        if action=='report':
+            p.add_argument('--view',choices=['architecture','flow','class','method'],default='architecture')
+    a = parser.parse_args()
+    if a.cmd=='scan':
+        return scan(a)
+    g=load(a.index)
+    if a.cmd=='validate':
+        if g!=json.loads((Path(a.index)/'graph.json').read_text()):
+            raise ValueError('JSON und SQLite stimmen nicht überein')
+        print(encode({'valid':True,'diagnostics':g['diagnostics']}))
+        return
+    if a.cmd=='trace':
+        trace(g,a)
+        g['view']='flow'
+    else:
+        g['view']=a.view
+    if a.archify:
+        write(a.out,encode(archify(g)))
+    elif a.json or a.out.endswith('.json'):
+        write(a.out,encode(g))
+    else:
+        html=(HOME/'viewer.html').read_text()
+        write(a.out,html.replace('/*GRAPH*/',encode(g).replace('<',r'\u003c')))
+    print(a.out)
+
+
+if __name__=='__main__':
+    try:
+        main()
+    except (ValueError,KeyError,OSError,sqlite3.Error,subprocess.CalledProcessError) as error:
+        sys.exit('CodeAtlas: '+str(error))
