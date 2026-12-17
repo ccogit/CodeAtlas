@@ -24,7 +24,7 @@ with sync_playwright() as pw:
     page.click('#theme')
     with page.expect_download() as downloaded:
         page.click('#save')
-    assert 'customers.email_address' in downloaded.value.path().read_text()
+    assert 'customers.email_address' in downloaded.value.path().read_text(encoding='utf-8')
     page.goto(Path('test-output/flow.html').resolve().as_uri())
     page.click('#fit')
     page.locator('g[aria-label="customers.email_address"]').click()

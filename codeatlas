@@ -71,16 +71,16 @@ def scan(a):
                 break
     key = digest.hexdigest()
     if not a.classpath and not a.force and db.exists() and (out/'graph.json').exists():
-        old = json.loads((out/'graph.json').read_text())
+        old = json.loads((out/'graph.json').read_text(encoding='utf-8'))
         if old.get('digest')==key and load(out)==old:
             print('Unverändert · Index wiederverwendet')
             return
     with tempfile.TemporaryDirectory(dir=out) as folder:
         src = Path(folder)/'sources'
-        src.write_text(''.join(str(p)+'\n' for p in files))
+        src.write_text(''.join(str(p)+'\n' for p in files),encoding='utf-8')
         nodes,edges,notes = {},set(),set()
-        with (Path(folder)/'records').open('w+') as stream:
-            subprocess.run(['java','-Dfile.encoding=UTF-8',str(HOME/'Atlas.java'),str(root),str(src),
+        with (Path(folder)/'records').open('w+',encoding='utf-8') as stream:
+            subprocess.run(['java','-Dfile.encoding=UTF-8','-Dstdout.encoding=UTF-8',str(HOME/'Atlas.java'),str(root),str(src),
                             a.classpath or str(Path(folder).resolve()), str(HOME/"conversions.txt")],stdout=stream,check=True)
             stream.seek(0)
             for line in stream:
@@ -209,7 +209,7 @@ def main():
         return scan(a)
     g=load(a.index)
     if a.cmd=='validate':
-        if g!=json.loads((Path(a.index)/'graph.json').read_text()):
+        if g!=json.loads((Path(a.index)/'graph.json').read_text(encoding='utf-8')):
             raise ValueError('JSON und SQLite stimmen nicht überein')
         print(encode({'valid':True,'diagnostics':g['diagnostics']}))
         return
@@ -223,12 +223,14 @@ def main():
     elif a.json or a.out.endswith('.json'):
         write(a.out,encode(g))
     else:
-        html=(HOME/'viewer.html').read_text()
+        html=(HOME/'viewer.html').read_text(encoding='utf-8')
         write(a.out,html.replace('/*GRAPH*/',encode(g).replace('<',r'\u003c')))
     print(a.out)
 
 
 if __name__=='__main__':
+    for stream in (sys.stdout,sys.stderr):
+        stream.reconfigure(encoding='utf-8')
     try:
         main()
     except (ValueError,KeyError,OSError,sqlite3.Error,subprocess.CalledProcessError) as error:

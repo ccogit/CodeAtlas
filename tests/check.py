@@ -15,7 +15,7 @@ os.chdir(WORK)
 
 
 def run(*args, fail=False):
-    p = subprocess.run([sys.executable,ROOT/'codeatlas',*args],capture_output=True,text=True)
+    p = subprocess.run([sys.executable,ROOT/'codeatlas',*args],capture_output=True,encoding='utf-8')
     assert (p.returncode!=0)==fail, (p.stdout,p.stderr)
     return p.stdout
 
@@ -23,7 +23,7 @@ def run(*args, fail=False):
 def trace(field, direction='downstream', base='.atlas'):
     out=Path(base)/'test.json'
     run('trace','--field',field,'--direction',direction,'--out',out,'--index',base)
-    return json.loads(out.read_text())
+    return json.loads(out.read_text(encoding='utf-8'))
 
 
 def labels(graph):
@@ -83,11 +83,11 @@ class Cases {
     assert 'compiler.err' in run('validate','--index',idx)
 print('Scanner, index, lineage and diagnostics OK')
 run('trace','--field',source,'--direction','downstream','--archify','--out','.atlas/flow.dataflow.json')
-export=json.loads(Path('.atlas/flow.dataflow.json').read_text())
+export=json.loads(Path('.atlas/flow.dataflow.json').read_text(encoding='utf-8'))
 assert len(export['nodes'])==len(flow['nodes'])
 assert len(export['flows'])==len(flow['edges'])
 run('report','--archify','--out','.atlas/project.architecture.json')
-assert len(json.loads(Path('.atlas/project.architecture.json').read_text())['components'])==3
+assert len(json.loads(Path('.atlas/project.architecture.json').read_text(encoding='utf-8'))['components'])==3
 sys.path.insert(0,str(ROOT))
 from graph import components
 assert list(components(['a','b','c'],[('a','b'),('b','a'),('b','c')]))==[['a','b'],['c']]

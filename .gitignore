@@ -5,6 +5,7 @@ target/
 build/
 report.html
 flow.html
+origin.html
 trace.html
 test-output/
 
