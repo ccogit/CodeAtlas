@@ -103,6 +103,7 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
     private var viewer: Viewer? = null
     private var latest: Report? = null
     private var requested = false
+    private var migration = false
     private val external = JButton("Im Browser öffnen").apply {
         isEnabled = false
         toolTipText = "Zeigt den aktuellen Graphen sofort im Standardbrowser"
@@ -114,6 +115,7 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
 
     init {
         val toolbar = JPanel(FlowLayout(FlowLayout.LEFT))
+        toolbar.add(JButton("Migration").apply { addActionListener { request(null, null, true) } })
         toolbar.add(JButton("Architektur").apply { addActionListener { request(null, null) } })
         toolbar.add(JButton("Aktualisieren").apply { addActionListener { refresh() } })
         toolbar.add(external)
@@ -121,7 +123,7 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
         toolbar.add(status)
         add(toolbar, BorderLayout.NORTH)
         viewer = try {
-            EmbeddedViewer.create(this, ::navigate)
+            EmbeddedViewer.create(this, project, ::navigate)
         } catch (error: LinkageError) {
             // The JCEF plugin is disabled or missing. Graphs open in the external browser instead.
             Logger.getInstance(Explorer::class.java).warn("CodeAtlas: no embedded browser", error)
@@ -156,7 +158,8 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
         if (pos.file.isValid) OpenFileDescriptor(project, pos.file, pos.offset).navigate(true)
     }
 
-    fun request(pointer: SmartPsiElementPointer<out PsiElement>?, name: String?) {
+    fun request(pointer: SmartPsiElementPointer<out PsiElement>?, name: String?, consulting: Boolean = false) {
+        migration = consulting
         selected = pointer
         module = name
         requested = true
@@ -168,13 +171,14 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
         timer.cancelAllRequests()
         pending?.cancel(false)
         val serial = ++revision
+        val consulting = migration
         val pointer = selected
         val mod = module
         status.text = "Analysiere Java-Projekt …"
         pending = ReadAction.nonBlocking<Report> {
             val element = pointer?.element
             if (pointer != null && element == null) Report.empty("Symbol nicht mehr vorhanden")
-            else Analyzer(project).scan(element, mod)
+            else Analyzer(project).scan(element, mod, consulting)
         }.inSmartMode(project).withDocumentsCommitted(project).expireWith(this)
             .finishOnUiThread(ModalityState.nonModal()) { report ->
                 if (serial == revision && !disposed) showReport(report)
@@ -199,7 +203,20 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
         requested = false
     }
 
-    private fun page(report: Report) = template.replace("/*GRAPH*/", report.json)
+    private val flowTemplate by lazy {
+        val elk = javaClass.getResourceAsStream("/elk/elk.bundled.js")!!.bufferedReader().use { it.readText() }
+        template.replace("<!--ELK-->", "<script type='text/javascript'>$elk</script>")
+    }
+    private val migrationTemplate by lazy {
+        val scripts=listOf("migration-data.js","migration-export.js","migration-ui.js").joinToString("\n") { name ->
+            javaClass.getResourceAsStream("/$name")!!.bufferedReader().use { it.readText() }
+        }
+        val css=javaClass.getResourceAsStream("/migration.css")!!.bufferedReader().use { it.readText() }
+        flowTemplate.replace("<!--MIGRATION_STYLE-->","<style>$css</style>").replace("/*MIGRATION_UI*/",scripts)
+    }
+    private fun page(report: Report) = if(report.json.contains("\"migration\":{"))
+        migrationTemplate.replace("/*GRAPH*/", report.json)
+    else (if (report.json.contains("\"view\":\"flow\"")) flowTemplate else template).replace("/*GRAPH*/", report.json)
 
     /** One file per project in the IDE cache, so reloading the tab shows the latest opened graph. */
     private fun openInBrowser() {

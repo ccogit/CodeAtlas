@@ -11,7 +11,7 @@ import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.PsiTreeUtil
 
 internal data class Node(val id:String, val kind:String, val label:String, val at:String,
-                         val field:String="", val method:String="")
+                         val field:String="", val method:String="", val receiver:String?=null)
 internal data class Edge(val a:String, val b:String, val kind:String, val at:String)
 
 /** A single read action owns every PSI reference. Only plain data leaves it. */
@@ -41,9 +41,9 @@ internal class Analyzer(private val project:Project) {
         val path=file.virtualFile?.path?.removePrefix((project.basePath ?: "")+"/") ?: file.name
         return "$path:$line"
     }
-    private fun node(id:String, kind:String, name:String, e:PsiElement, field:String="", method:String=""):String {
+    private fun node(id:String, kind:String, name:String, e:PsiElement, field:String="", method:String="", receiver:String?=null):String {
         if(id !in nodes) {
-            nodes[id]=Node(id,kind,name,place(e),field,method)
+            nodes[id]=Node(id,kind,name,place(e),field,method,receiver)
             e.containingFile?.virtualFile?.let { positions[id]=Location(it,e.textOffset) }
         }
         return id
@@ -113,7 +113,7 @@ internal class Analyzer(private val project:Project) {
             }
         })
     }
-    fun scan(subject:PsiElement?, module:String?):Report {
+    fun scan(subject:PsiElement?, module:String?, migration:Boolean=false):Report {
         val manager=PsiManager.getInstance(project)
         val files=FileTypeIndex.getFiles(JavaFileType.INSTANCE,GlobalSearchScope.projectScope(project))
         for(vf in files.sortedBy { it.path }) {
@@ -126,7 +126,7 @@ internal class Analyzer(private val project:Project) {
         }
         if(nodes.isEmpty()) return Report.empty("Keine Java-Dateien im Projektindex")
         for(c in owner.keys) references(c)
-        val view=when(subject) {
+        val view=if(migration) "flow" else when(subject) {
             is PsiField, is PsiRecordComponent -> "flow"
             is PsiMethod -> "method"
             is PsiClass -> "class"
@@ -142,11 +142,30 @@ internal class Analyzer(private val project:Project) {
                 if(nodes.size>85000) { truncated=true;break }
                 Flow(visited).run(m,"this",emptyList())
             }
-            if(nodes.values.none { it.field==focus && it.kind!="field" })
+            if(!migration && nodes.values.none { it.field==focus && it.kind!="field" })
                 notes.add(listOf("Feld","Keine modellierten Zugriffe. Getter, Frameworks oder externe Aufrufer prüfen."))
         }
         if(truncated) notes.add(listOf("Limit","Analyse gekürzt. Fehlende Pfade sind nicht ausgeschlossen."))
-        val data=mapOf("nodes" to nodes.values, "edges" to edges, "view" to view,
+        val columns=if(view=="flow") fields.mapNotNull { (key,f) ->
+            val table=attr(f.containingClass ?: return@mapNotNull null,"Table") ?: return@mapNotNull null
+            val column=attr(f,"Column") ?: return@mapNotNull null
+            key to "$table.$column"
+        }.toMap() else emptyMap()
+        val steps=if(view=="flow") batchSteps(methods,ids,edges) else emptyList()
+        val roots=mutableSetOf<java.io.File>()
+        project.basePath?.let { roots.add(java.io.File(it)) }
+        for(step in steps){
+            val file=positions[step.config]?.file ?: continue
+            var dir=java.io.File(file.path).parentFile
+            val base=project.basePath?.let { java.io.File(it) } ?: continue
+            while(dir!=null && dir.toPath().startsWith(base.toPath())){
+                if(listOf("pom.xml","build.gradle","build.gradle.kts").any { java.io.File(dir,it).isFile }) roots.add(dir)
+                dir=dir.parentFile
+            }
+        }
+        val commits=if(steps.isEmpty()) emptyList() else observations(roots,steps,focus.orEmpty())
+        val model=if(migration) migrationModel(owner.keys,ids,::place) else null
+        val data=mapOf("migration" to model, "workspace" to project.locationHash, "title" to project.name, "steps" to steps,"commits" to commits,"columns" to columns, "nodes" to nodes.values, "edges" to edges, "view" to view,
             "focus" to focus, "diagnostics" to notes)
         return Report(Gson().toJson(data),positions,nodes.mapValues { (_,n)->"${n.kind} · ${n.label} · ${n.at}" },
             "${nodes.size} Knoten · ${edges.size} Verbindungen · ${notes.size} Hinweise")
@@ -194,8 +213,8 @@ internal class Analyzer(private val project:Project) {
             var vars=mutableMapOf<PsiElement,Value>()
             var result=Value()
             var done=false
-            fun step(site:PsiElement,kind:String,label:String,field:String="",vararg inputs:Value):Value {
-                val id=node("v"+(++serial),kind,label,site,field,ids[method].orEmpty())
+            fun step(site:PsiElement,kind:String,label:String,field:String="",vararg inputs:Value, receiver:String?=null):Value {
+                val id=node("v"+(++serial),kind,label,site,field,ids[method].orEmpty(),receiver?.takeIf { it in nodes })
                 inputs.forEach { edge(it.id,id,kind,site) }
                 return Value(id,inputs.singleOrNull()?.obj ?: id)
             }
@@ -245,9 +264,9 @@ internal class Analyzer(private val project:Project) {
                     left[k]=step(site,"POSSIBLE","Alternative","",left[k] ?: Value(),right[k] ?: Value())
             }
             fun read(e:PsiElement,obj:String,key:String):Value {
-                val x=heap[obj to key] ?: Value()
-                val y=step(e,"READ",key.substringAfterLast('#'),key,x)
-                return Value(y.id,x.obj.ifEmpty { "$obj.$key" })
+                val x=if(obj.isEmpty()) Value() else heap[obj to key] ?: Value()
+                val y=step(e,"READ",key.substringAfterLast('#'),key,x,receiver=obj)
+                return Value(y.id,x.obj.ifEmpty { if(obj.isEmpty()) y.obj else "$obj.$key" })
             }
             fun eval(e:PsiExpression?):Value {
                 ProgressManager.checkCanceled()
@@ -272,7 +291,7 @@ internal class Analyzer(private val project:Project) {
                             else step(e,"TRANSFORM",e.operationSign.text,"",eval(lhs),value)
                         if(f is PsiField && key!=null) {
                             val obj=lhs.qualifierExpression?.let{eval(it).obj} ?: self
-                            step(e,"WRITE",f.name,key,x).also { heap[obj to key]=it }
+                            step(e,"WRITE",f.name,key,x,receiver=obj).also { if(obj.isNotEmpty()) heap[obj to key]=it }
                         } else step(e,"ASSIGN",lhs.referenceName ?: "local","",x).also{vars[f]=it}
                     }
                     is PsiPolyadicExpression -> step(e,"TRANSFORM",e.operationTokenType.toString(),"",
@@ -311,7 +330,9 @@ internal class Analyzer(private val project:Project) {
                         return step(e,"TRANSFORM",type,"",*args.toTypedArray())
                     if(cls?.isRecord==true) cls.recordComponents.zip(args).forEach { (p,x) ->
                         val key=ids[p] ?: return@forEach
-                        heap[recv.obj to key]=step(e,"WRITE",p.name,key,x)
+                        val arg=e.argumentList?.expressions?.getOrNull(cls.recordComponents.indexOf(p)) ?: e
+                        val source=if(x.id==null) step(arg,"UNKNOWN",arg.text.take(80)) else x
+                        heap[recv.obj to key]=step(arg,"WRITE",p.name,key,source,receiver=recv.obj)
                     } else if(m!=null && m in ids && m.body!=null) run(m,recv.obj,args)
                     return recv
                 }
@@ -321,8 +342,12 @@ internal class Analyzer(private val project:Project) {
                 }
                 if(cls?.isRecord==true && args.isEmpty() && cls.recordComponents.any { it.name==name })
                     return read(e,recv.obj,ids[cls]+"#"+name)
-                if(cls?.qualifiedName+"#"+name in conversions)
-                    return step(e,"TRANSFORM","$name()","",*(args+recv).toTypedArray())
+                if(cls?.qualifiedName+"#"+name in conversions) {
+                    val shift=e.argumentList?.expressions?.singleOrNull() as? PsiLiteralExpression
+                    val label=if(cls?.qualifiedName=="java.math.BigDecimal" && name=="movePointLeft" && shift?.value is Int)
+                        "Komma ${shift.value} nach links" else "$name()"
+                    return step(e,"TRANSFORM",label,"",*(args+recv).toTypedArray())
+                }
                 if(name=="save" && type.endsWith("Repository") && args.size==1) {
                     var found=false
                     for((slot,x) in heap) {

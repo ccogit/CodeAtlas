@@ -44,20 +44,59 @@ class AtlasTest: LightJavaCodeInsightFixtureTestCase() {
         }
     }
 
+    fun testSeparateSteps() {
+        myFixture.addFileToProject("Two.java","""
+            class R1 { String read(){return "first";} }
+            class R2 { String read(){return "second";} }
+            class P { String process(String value){return value;} }
+            class W1 { void write(String value){} }
+            class W2 { void write(String value){} }
+            class Two {
+                int selected;
+                Step first(R1 r,P p,W1 w){ return new StepBuilder("a",repo).reader(r).processor(p).writer(w).build(); }
+                Step second(R2 r,P p,W2 w){ return new StepBuilder("b",repo).reader(r).processor(p).writer(w).build(); }
+            }
+        """.trimIndent())
+        val field=myFixture.findClass("Two").findFieldByName("selected",false)!!
+        val steps=JsonParser.parseString(Analyzer(project).scan(field,null).json).asJsonObject["steps"].asJsonArray
+        check(steps.size()==2)
+        for(step in steps.map { it.asJsonObject }){
+            val suffix=if(step["name"].asString=="a") "1" else "2"
+            check(step["reader"].asString.contains("R$suffix#read"))
+            check(step["writer"].asString.contains("W$suffix#write"))
+        }
+    }
+
     fun testMigrationSources() {
         IdeaTestUtil.setProjectLanguageLevel(project, LanguageLevel.JDK_21)
         val root = File("../demo")
         val objects = listOf("Vertrag","Vorgang","Partner","Risiko","Beitrag","Deckung","Selbstbeteiligung")
         val needed = objects.flatMap { listOf("$it.java","Host$it.java") }.toSet() + setOf("TargetChecks.java",
-            "PolicyAssembler.java", "MigrationException.java", "BadRecord.java", "HostPolicy.java")
-        for (module in listOf("domain","rules","storage","mapping")) {
+            "HostLayout.java","HostContractReader.java","HostLine.java","MigrationJob.java","ContractProcessor.java",
+            "PolicyPipeline.java","PolicyWriter.java","MappedPolicy.java","HostDecoder.java", "PolicyAssembler.java", "MigrationException.java", "BadRecord.java", "HostPolicy.java")
+        for (module in listOf("processing","job","host","domain","rules","storage","mapping")) {
             for (file in File(root, "$module/src/main/java").walkTopDown()) {
                 if (file.extension=="java" && (module=="rules" || file.name in needed))
                     myFixture.addFileToProject("lab/migration/$module/"+file.name, file.readText())
             }
         }
-        val field = myFixture.findClass("lab.migration.storage.Beitrag").findFieldByName("annualPremium",false)!!
-        val data = JsonParser.parseString(Analyzer(project).scan(field,null).json).asJsonObject
+        val model=Analyzer(project).scan(null,null,true)
+        File("build/migration.json").writeText(model.json)
+        check(JsonParser.parseString(model.json).asJsonObject["migration"].asJsonObject["objects"].asJsonArray.size()>10)
+        val field = myFixture.findClass("lab.migration.domain.HostDeckung").recordComponents.single { it.name=="sumCents" }
+        val report=Analyzer(project).scan(field,null)
+
+        val data = JsonParser.parseString(report.json).asJsonObject
+        val step=data["steps"].asJsonArray.single().asJsonObject
+        check(step["name"].asString=="importPolicies")
+        check(step["mapping"].toString().contains("PolicyAssembler#deckung"))
+        check(step["decoding"].toString().contains("HostDecoder#deckung"))
+        check(step["saves"].toString().contains("vertraege.save"))
+        val evidence=observations(setOf(File("../demo")),listOf(BatchStep("importPolicies","","","","",emptySet(),emptySet(),emptyList())),data["focus"].asString)
+        data.add("commits",com.google.gson.Gson().toJsonTree(evidence))
+        File("build/coverage-trace.json").writeText(data.toString())
+        check(data["focus"].asString.endsWith("HostDeckung#sumCents"))
+        check(data["columns"].asJsonObject.entrySet().any { it.key.endsWith(".Deckung#insuredSum") && it.value.asString=="deckung.insured_sum" })
         val nodes = data["nodes"].asJsonArray.map { it.asJsonObject }
         val incoming = data["edges"].asJsonArray.map { it.asJsonObject }.groupBy { it["b"].asString }
         for(line in File(root,"lineage.csv").readLines().drop(1)) {

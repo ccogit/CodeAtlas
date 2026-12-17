@@ -16,7 +16,7 @@ internal class Viewer(val component: JComponent, val render: (String) -> Unit)
  * so a missing class must not keep the tool window from opening.
  */
 internal object EmbeddedViewer {
-    fun create(parent: Disposable, navigate: (String) -> Unit): Viewer? {
+    fun create(parent: Disposable, project: com.intellij.openapi.project.Project, navigate: (String) -> Unit): Viewer? {
         if (!JBCefApp.isSupported()) return null
         val browser = JBCefBrowser()
         Disposer.register(parent, browser)
@@ -26,7 +26,19 @@ internal object EmbeddedViewer {
             ApplicationManager.getApplication().invokeLater { navigate(id) }
             null
         }
+        val state = com.intellij.ide.util.PropertiesComponent.getInstance(project)
+        val save = JBCefJSQuery.create(browser as JBCefBrowserBase)
+        Disposer.register(parent, save)
+        save.addHandler { json ->
+            state.setValue("codeatlas.migration.v1", json)
+            null
+        }
         val bridge = "window.atlasOpen = function(id){ ${query.inject("id")} };"
-        return Viewer(browser.component) { html -> browser.loadHTML(html.replaceFirst("/*IDE_BRIDGE*/", bridge)) }
+        return Viewer(browser.component) { html ->
+            val previous=com.google.gson.Gson().toJson(state.getValue("codeatlas.migration.v1"))
+            val editing=if(html.contains("/*ATLAS_EDITS*/"))
+                "window.atlasEdits=$previous;window.atlasSave=function(json){ ${save.inject("json")} };" else ""
+            browser.loadHTML(html.replaceFirst("/*IDE_BRIDGE*/", bridge+editing))
+        }
     }
 }

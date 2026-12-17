@@ -1,20 +1,34 @@
-# CodeAtlas für IntelliJ IDEA · 0.4.0
+# CodeAtlas für IntelliJ IDEA · 0.7.0
 
 Das Plugin liest den Projektindex und die Java-PSI von IntelliJ. Es verwendet den SVG-Viewer der CLI. Es führt weder den analysierten Code noch den Build des geöffneten Projekts aus. Die Analyse arbeitet lokal ohne Python, KI und externen Dienst.
 
 Der [Spring-Batch-Demofall](../demo/README.md) enthält 16 Aufgaben zur Vertragsmigration. Für die erste Suche im Editor bei `Beitrag.annualPremium` starten. Das Plugin berücksichtigt ausgewählte Dezimal-, Datums- und Zahlenoperationen aus [conversions.txt](../conversions.txt) sowie den Schlüssel und mögliche Ergebnisse einfacher switch-Ausdrücke.
 
+## Migration
+
+**Migration** im Toolfenster startet die projektweite [Migrationsspezifikation](../docs/migrationsspezifikation.md). Die Ansicht kombiniert Objektaufbau, Lesezugriffe, Mapping, Regeln, Qualität und Export.
+
+## Trace Attribute
+
+Bei mehreren Zugriffen startet die Ansicht mit einem Zugriff, der möglichst sowohl Eingänge als auch Ausgänge hat. Die Seitenleiste erschließt weitere Zugriffe und bekannte Empfängerobjekte. Bis zu 32 Knoten um den Fokus sind sichtbar. Für längere Verläufe einen Randknoten anklicken. Ein offener Aufruf belegt keine Speicherung.
+
+ELK.js 0.10.0 ist für das Layout lokal enthalten ([Quellcode](https://github.com/kieler/elkjs/tree/v0.10.0), [EPL 2.0](src/main/resources/elk/LICENSE.md)).
+
+## Spring Batch und Datenbank
+
+[Einrichtung und Aussagekraft](../docs/batch-trace.md) · Über dem Java-Pfad stehen Decoder, Reader, Processor, Writer und Spalte. Die Auswahl wechselt den Datensatz. Ein grüner Beleg kennzeichnet einen vor dem Schreiben fehlenden, nach dem Commit eindeutig gelesenen und wertgleichen Datensatz.
+
 ## Installation
 
-[CodeAtlas-0.4.0.zip herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/intellij/dist/CodeAtlas-0.4.0.zip)
+[CodeAtlas-0.7.0.zip herunterladen](dist/CodeAtlas-0.7.0.zip)
 
-SHA-256 `1c44ef354e6ab82435fc3918d835d4d32337d1ede339d6e9ba91c46160a8fa47`
+SHA-256 `3f5c4f7329b6d9bfe258018d19c0a7280b7104b5e2acfbd861310a31beb15723`
 
 1. In IntelliJ IDEA **Settings → Plugins → Zahnrad → Install Plugin from Disk…** aufrufen.
 2. Das unveränderte ZIP aus dem Build auswählen. Den Neustart bestätigen, falls IDEA dazu auffordert.
 3. Ein Java-Projekt öffnen, die Indizierung abwarten und **View → Tool Windows → CodeAtlas** wählen.
 
-Version 0.4.0 benötigt IntelliJ IDEA 2026.3 oder neuer und das aktive Java-Plugin. Gebaut und getestet wurde sie mit Build 263.8311.190. Für IDEA 2024.3 gibt es weiterhin [Version 0.3.0](dist/CodeAtlas-0.3.0.zip).
+Version 0.7.0 benötigt IntelliJ IDEA 2026.3 oder neuer und das aktive Java-Plugin. Gebaut und getestet wurde sie mit Build 263.8311.190. Für IDEA 2024.3 gibt es weiterhin [Version 0.3.0](dist/CodeAtlas-0.3.0.zip).
 
 ## Graph ansehen
 
@@ -53,7 +67,7 @@ export IDEA_HOME=/pfad/zur/IDE
 gradle --offline buildPlugin
 ```
 
-Das installierbare Archiv liegt unter `build/distributions/CodeAtlas-0.4.0.zip`. Nur das Plugin und der gemeinsame Viewer werden eingepackt.
+Das installierbare Archiv liegt unter `build/distributions/CodeAtlas-0.7.0.zip`. Nur das Plugin und der gemeinsame Viewer werden eingepackt.
 
 ```bash
 gradle testPlugin
