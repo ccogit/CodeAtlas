@@ -58,6 +58,7 @@ def scan(a):
     out.mkdir(exist_ok=True, parents=True)
     db = out/'index.sqlite'
     digest = hashlib.sha256((HOME/'Atlas.java').read_bytes()+Path(__file__).read_bytes())
+    digest.update((HOME/'conversions.txt').read_bytes())
     digest.update((HOME/'graph.py').read_bytes())
     digest.update(subprocess.check_output(['java','-version'],stderr=subprocess.STDOUT))
     for p in files:
@@ -80,7 +81,7 @@ def scan(a):
         nodes,edges,notes = {},set(),set()
         with (Path(folder)/'records').open('w+') as stream:
             subprocess.run(['java','-Dfile.encoding=UTF-8',str(HOME/'Atlas.java'),str(root),str(src),
-                            a.classpath or str(Path(folder).resolve())],stdout=stream,check=True)
+                            a.classpath or str(Path(folder).resolve()), str(HOME/"conversions.txt")],stdout=stream,check=True)
             stream.seek(0)
             for line in stream:
                 tag,*v = [re.sub(r'\\([nrt\\])',lambda m: {'n':'\n','r':'\r','t':'\t','\\':'\\'}[m[1]],s)

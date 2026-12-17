@@ -1,7 +1,7 @@
 <idea-plugin>
   <id>io.github.ccogit.codeatlas</id>
   <name>CodeAtlas</name>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <vendor>ccogit</vendor>
   <idea-version since-build="243"/>
   <description>Local Java architecture, call graphs and field-level data flow with navigation to source.</description>

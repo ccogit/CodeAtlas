@@ -1,8 +1,12 @@
 # CodeAtlas
 
-**Lokaler Java-Explorer für Architektur und Attributflüsse · 0.1**
+**Lokaler Java-Explorer für Architektur und Attributflüsse · 0.3**
 
 CodeAtlas liest Java-Quellcode mit der Compiler-API des JDK. Du kannst Module, Klassen, Methoden und einzelne Feldzugriffe untersuchen. Die Berichte funktionieren als lokale HTML-Dateien ohne Server, Cloud, KI oder CDN.
+
+## Beispiel – Vertragsmigration mit Spring Batch
+
+Die [ausführbare Demo](demo/README.md) verarbeitet synthetische Host-Verträge in zehn Maven-Modulen. Starte mit [15 Analyseaufgaben](demo/AUFGABEN.md) oder der [Feldmatrix](demo/lineage.csv). Der Vergleich prüft alle 18 Zielattribute gegen eine vorab definierte Menge an Host-Feldern. Eingabeformat und Persistenz werden zusätzlich getestet.
 
 ## IntelliJ IDEA
 
@@ -56,7 +60,9 @@ python3 codeatlas trace --index .atlas --field 'modul:org.example.Customer#email
 
 Die Strukturansicht trennt Deklarationen, Modulabhängigkeiten, Typreferenzen in Methoden und Aufrufe von tatsächlichen Wertkanten. Die Flussanalyse verfolgt Zuweisungen, Parameter, Rückgaben, Aliase, Konstruktoren, Feldzugriffe und ausgewählte String-Operationen. Pro Aufrufkontext werden eigene Werte angelegt. IDs beziehen sich auf die konkrete Quellrevision und können sich nach Bearbeitungen ändern.
 
-**Regeln der Version 0.1** erkennen Annotationen nach Kurznamen. RequestBody und JsonProperty modellieren den Eingang. Explizite Table- und Column-Namen zusammen mit save an einem Repository liefern mögliche Speicherziele. Audit.write ist eine Beispielkonvention. Diese Regeln können auch bei gleichnamigen eigenen Typen greifen. Ein Speicherziel belegt keinen erfolgreichen Commit.
+**Framework-Regeln** erkennen Annotationen nach Kurznamen. RequestBody und JsonProperty modellieren den Eingang. Explizite Table- und Column-Namen zusammen mit save an einem Repository liefern mögliche Speicherziele. Audit.write ist eine Beispielkonvention. Diese Regeln können auch bei gleichnamigen eigenen Typen greifen. Ein Speicherziel belegt keinen erfolgreichen Commit.
+
+CLI und Plugin teilen [Regeln für Wertumwandlungen](conversions.txt). Diese modellieren mögliche Abhängigkeiten über Operanden und Empfänger bekannter Bibliotheksmethoden. Bei switch-Ausdrücken werden Schlüssel und mögliche Ergebnisse gemeinsam berücksichtigt. Mehrzeilige Blöcke mit yield sind noch offen.
 
 Die Analyse ist begrenzt und pfadübergreifend. Sie folgt aufgelösten Methoden bis 14 Ebenen und einem Budget von 300 Aufrufprüfungen pro Einstieg. Rekursion, Reflection, dynamische Implementierungen, generierter Code, Collections, Verzweigungen und Ausnahmebehandlung können zu fehlenden oder überzähligen Verbindungen führen. Schleifen werden höchstens einmal berücksichtigt. Es gibt keine vollständige Fixpunkt-, Bytecode- oder Laufzeitanalyse. Globale Feldzustände werden nicht über unabhängige Einstiegspunkte hinweg verbunden. Unbekannte Aufrufe sind Grenzen. Das Fehlen eines Pfads ist kein Beweis, dass kein Datenfluss existiert.
 

@@ -1,0 +1,9 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>lab.migration</groupId><artifactId>policy-migration</artifactId><version>1.0.0</version></parent>
+  <artifactId>host</artifactId>
+  <dependencies>
+    <dependency><groupId>lab.migration</groupId><artifactId>domain</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>org.springframework.batch</groupId><artifactId>spring-batch-infrastructure</artifactId></dependency>
+  </dependencies>
+</project>

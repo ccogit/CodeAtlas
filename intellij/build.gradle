@@ -1,6 +1,6 @@
 // Offline build using the Java plugin and Kotlin compiler bundled in IDEA 2024.3.
 plugins { id 'base' }
-version = '0.2.0'
+version = '0.3.0'
 def home = providers.gradleProperty('ideaHome').orElse(providers.environmentVariable('IDEA_HOME'))
 def ide = file(home.getOrElse('missing-idea-home'))
 def compiler = fileTree(new File(ide,'plugins/Kotlin/kotlinc/lib')) { include '*.jar' }
@@ -26,7 +26,7 @@ tasks.register('pluginJar', Jar) {
     dependsOn 'compilePlugin'
     from classesDir
     from 'src/main/resources'
-    from '../viewer.html'
+    from '../viewer.html', '../conversions.txt'
 }
 tasks.register('buildPlugin', Zip) {
     dependsOn 'pluginJar'
@@ -63,7 +63,7 @@ tasks.register('testPlugin', JavaExec) {
     dependsOn 'compileFixture'
     mainClass = 'org.junit.runner.JUnitCore'
     args 'atlas.AtlasTest'
-    classpath = files(testCp,testOut)
+    classpath = files(testCp,testOut, tasks.named("pluginJar"))
     enableAssertions = true
     systemProperties 'java.awt.headless':'true', 'idea.home.path':ide.absolutePath,
         'idea.platform.prefix':'Idea', 'idea.load.plugins.id':'com.intellij.java',

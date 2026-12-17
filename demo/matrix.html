@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeAtlas · Vertragsmigration</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f5f8;color:#142d42;font:15px/1.5 system-ui,sans-serif}
+header{background:#102c40;color:white;padding:18px 5vw;display:flex;align-items:center;gap:12px}
+header b{font-size:21px;letter-spacing:-.7px}header span{font-size:13px;color:#b1ccdf}
+header em{font-style:normal;margin-left:auto;border:1px solid #557081;border-radius:20px;padding:4px 12px;font-size:12px}
+main{width:min(1220px,92%);margin:38px auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,37px);letter-spacing:-1px}h2{font-size:24px;letter-spacing:-.6px}
+p{color:#43586b;margin-top:8px}small{color:#597084}
+.grid{display:grid;grid-template-columns:30% 1fr;gap:20px;margin-top:24px}
+aside,article{background:white;border:1px solid #d5e0e9;border-radius:16px;min-width:0}
+aside{padding:14px}article{padding:clamp(18px,3vw,32px)}
+input{padding:12px;border:1px solid #b2c2d1;border-radius:9px;width:100%;font:inherit}
+#items{max-height:590px;overflow:auto;margin-top:12px}
+button{color:inherit;cursor:pointer;text-align:left;border:0;background:white;display:block;padding:10px 12px;width:100%;border-radius:8px;font:inherit}
+button:hover{background:#f0f5f8}button[aria-pressed=true]{background:#e2f5ef;color:#006550}
+button small{display:block;font:12px/1.5 monospace}button strong{float:right;color:#087e68}
+code{font:500 15px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.path{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:12px;margin:22px 0}
+.path div{border-top:4px solid #3872c7;background:#f0f5fc;border-radius:8px;padding:14px;min-width:0}
+.path div:nth-child(2){border-color:#b77713;background:#fff7e7}
+.path div:last-child{border-color:#138469;background:#ebf8f2}
+.path code{display:block;margin:10px 0;font-weight:bold}
+h3{font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
+a{color:#205ca3;text-decoration:none;padding:7px 10px;border:1px solid #cfdeec;border-radius:8px;font-size:13px}a:hover{text-decoration:underline}
+section{padding:18px 0;border-top:1px solid #dbe5ed}
+.good{color:#00725c}.warn{color:#955009}
+footer{padding-top:12px;color:#506376;font-size:13px}
+@media(max-width:850px){.grid,.path{grid-template-columns:1fr}#items{max-height:154px}header span{display:none}main{margin:16px auto}}
+</style>
+<header><b>CodeAtlas</b><span> / Versicherungsverträge</span><em>Testvertrag 004711</em></header>
+<main>
+<h1>Vom Host-Feld zum Zielvertrag</h1>
+<p id="summary"></p>
+<div class="grid"><aside><input id="filter" type="search" aria-label="Feld suchen" placeholder="Host-Feld oder Ziel suchen"><div id="items"></div></aside>
+<article id="detail" aria-live="polite"></article></div>
+<footer>Alle Werte sind synthetisch. Der Bericht funktioniert offline. Die Quelltextlinks öffnen GitHub. Die Prüfungen gelten für diese Demo, nicht für beliebige Migrationsprojekte.</footer></main>
+<script>
+const rows=/*DATA*/;
+const $=id=>document.getElementById(id);
+let selected=rows.find(r=>r.target===location.hash.slice(1))||rows.find(r=>r.target==='annualPremium');
+function add(parent,tag,text='',cls=''){
+ const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;
+}
+$('summary').textContent=rows.filter(r=>r.match).length+' von '+rows.length+' Zielfeldern haben im CLI-Graphen genau die erwarteten Quellfelder. Wähle ein Feld, um Regel und Werte zu prüfen.';
+function list(){
+ const q=$('filter').value.toLowerCase();$('items').replaceChildren();
+ for(const row of rows.filter(r=>[r.target,r.host,r.column,r.components].join(' ').toLowerCase().includes(q))){
+  const b=add($('items'),'button',row.target);
+  b.setAttribute('aria-pressed',String(row===selected));
+  add(b,'strong',row.match?'✓':'?');add(b,'small',row.host);
+  b.onclick=()=>{selected=row;location.hash=row.target;render()};
+ }
+ if(!$('items').children.length)add($('items'),'p','Kein Treffer');
+}
+function render(){
+ list();const r=selected;const area=$('detail');area.replaceChildren();
+ add(area,'h2','Policy.'+r.target);
+ add(area,'p',r.description);
+ const path=add(area,'div','','path');
+ for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join(' + ')],['03 · Ziel','policy.'+r.column,r.expected]]){
+  const card=add(path,'div');add(card,'h3',stage);add(card,'code',name);add(card,'code',value);
+ }
+ if(r.target==='annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
+ if(r.target==='reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
+ const links=add(area,'div','','links');
+ for(const [key,url] of Object.entries(r.links)){
+  const a=add(links,'a',key+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+ }
+ const check=add(area,'section');add(check,'h3',r.match?'Quellfelder stimmen überein':'Abweichung prüfen',r.match?'good':'warn');
+ add(check,'p','Erwartet · '+r.components.split(',').join(', '));
+ add(check,'p','Statisch gefunden · '+(r.found.join(', ')||'kein Pfad'));
+ const evidence=add(area,'section');add(evidence,'h3','Was wurde überprüft?');
+ add(evidence,'p','CodeAtlas verfolgt Schreibstellen des Zielfeldes rückwärts bis zu den gelesenen Komponenten von HostPolicy. Die Zuordnung zum CSV-Layout stammt aus der Referenzmatrix.');
+ add(evidence,'p','Der Sollwert stimmt mit dem gespeicherten H2-Testwert und der Mapping-Vorschau überein. Das prüft ein Beispiel und belegt keinen durchgängigen Laufzeitpfad über alle Batch-Schritte.');
+}
+$('filter').oninput=list;
+window.onhashchange=()=>{selected=rows.find(r=>r.target===location.hash.slice(1))||selected;render()};
+render();
+</script>
+</html>

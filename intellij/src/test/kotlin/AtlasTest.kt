@@ -43,4 +43,36 @@ class AtlasTest: LightJavaCodeInsightFixtureTestCase() {
             if(target!=null) check(state["focus"].asString in result.locations)
         }
     }
+
+    fun testMigrationSources() {
+        IdeaTestUtil.setProjectLanguageLevel(project, LanguageLevel.JDK_21)
+        val root = File("../demo")
+        val needed = setOf("Policy.java", "TargetChecks.java", "PolicyAssembler.java",
+            "MigrationException.java", "BadRecord.java", "HostPolicy.java")
+        for (module in listOf("domain","rules","storage","mapping")) {
+            for (file in File(root, "$module/src/main/java").walkTopDown()) {
+                if (file.extension=="java" && (module=="rules" || file.name in needed))
+                    myFixture.addFileToProject("lab/migration/$module/"+file.name, file.readText())
+            }
+        }
+        val field = myFixture.findClass("lab.migration.storage.Policy").findFieldByName("annualPremium",false)!!
+        val data = JsonParser.parseString(Analyzer(project).scan(field,null).json).asJsonObject
+        val nodes = data["nodes"].asJsonArray.map { it.asJsonObject }
+        val incoming = data["edges"].asJsonArray.map { it.asJsonObject }.groupBy { it["b"].asString }
+        for(line in File(root,"lineage.csv").readLines().drop(1)) {
+            val parts = line.split(';')
+            val pending = ArrayDeque(nodes.filter {
+                it["kind"].asString=="WRITE" && it["field"].asString.endsWith("Policy#"+parts[2])
+            }.map { it["id"].asString })
+            val seen = mutableSetOf<String>()
+            while(pending.isNotEmpty()){
+                val id=pending.removeFirst()
+                if(seen.add(id)) incoming[id].orEmpty().forEach { pending.add(it["a"].asString) }
+            }
+            val sources=nodes.filter {
+                it["id"].asString in seen && it["field"].asString.contains("HostPolicy#")
+            }.map { it["field"].asString.substringAfterLast('#') }.toSet()
+            check(sources==parts[1].split(',').toSet()) { "Wrong sources for ${parts[2]}: $sources (expected ${parts[1]})" }
+        }
+    }
 }

@@ -1,12 +1,14 @@
-# CodeAtlas für IntelliJ IDEA · 0.2.0
+# CodeAtlas für IntelliJ IDEA · 0.3.0
 
 Das Plugin liest den Projektindex und die Java-PSI von IntelliJ. Es verwendet den SVG-Viewer der CLI. Es führt weder den analysierten Code noch den Build des geöffneten Projekts aus. Die Analyse arbeitet lokal ohne Python, KI und externen Dienst.
 
+Der [Spring-Batch-Demofall](../demo/README.md) enthält 15 Aufgaben zur Vertragsmigration. Für die erste Suche im Editor bei `Policy.annualPremium` starten. Version 0.3.0 berücksichtigt ausgewählte Dezimal-, Datums- und Zahlenoperationen aus [conversions.txt](../conversions.txt) sowie den Schlüssel und mögliche Ergebnisse einfacher switch-Ausdrücke.
+
 ## Installation
 
-[CodeAtlas-0.2.0.zip herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/intellij/dist/CodeAtlas-0.2.0.zip)
+[CodeAtlas-0.3.0.zip herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/intellij/dist/CodeAtlas-0.3.0.zip)
 
-SHA-256 `db9225a662626f43d36c707d779a8326c6ed77d2a7a24b400969165823124b94`
+SHA-256 `cb6ec047dabb7c3ee94d545523fc21799eb13ecd95e2b28ba66297673ac50505`
 
 1. In IntelliJ IDEA **Settings → Plugins → Zahnrad → Install Plugin from Disk…** aufrufen.
 2. Das unveränderte ZIP aus dem Build auswählen. Den Neustart bestätigen, falls IDEA dazu auffordert.
@@ -45,7 +47,7 @@ export IDEA_HOME=/pfad/zur/IDE
 gradle --offline buildPlugin
 ```
 
-Das installierbare Archiv liegt unter `build/distributions/CodeAtlas-0.2.0.zip`. Nur das Plugin und der gemeinsame Viewer werden eingepackt.
+Das installierbare Archiv liegt unter `build/distributions/CodeAtlas-0.3.0.zip`. Nur das Plugin und der gemeinsame Viewer werden eingepackt.
 
 ```bash
 gradle testPlugin

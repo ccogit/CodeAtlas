@@ -92,3 +92,30 @@ sys.path.insert(0,str(ROOT))
 from graph import components
 assert list(components(['a','b','c'],[('a','b'),('b','a'),('b','c')]))==[['a','b'],['c']]
 print('Cycle detection and export OK')
+
+# Numeric and date conversions: do not infer a value path from an unrelated field.
+with tempfile.TemporaryDirectory(dir='.') as folder:
+    tmp=Path(folder)
+    idx=tmp/'index'
+    (tmp/'Price.java').write_text("""
+import java.math.BigDecimal;
+import java.time.LocalDate;
+class Price {
+    String rate,period,date,unrelated;
+    BigDecimal cost;
+    LocalDate start;
+    void calculate() {
+        int n=switch(period) {case "Q" -> 4; default -> 1;};
+        cost=new BigDecimal(rate).movePointLeft(2).multiply(BigDecimal.valueOf(n));
+        start=LocalDate.parse(date);
+        String noise=unrelated.trim();
+    }
+}
+""")
+    run('scan',tmp,'--out',idx)
+    assert 'cost' in labels(trace('period',base=idx))
+    assert 'cost' in labels(trace('rate',base=idx))
+    assert 'cost' not in labels(trace('unrelated',base=idx))
+    assert 'start' in labels(trace('date',base=idx))
+    assert 'start' not in labels(trace('rate',base=idx))
+print('Conversion rules OK')

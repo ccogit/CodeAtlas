@@ -10,6 +10,7 @@ import java.util.regex.*;
 /** Source front end. Emits tab-separated, escaped records on stdout. */
 class Atlas {
     static Path root;
+    static final Set<String> conversions=new HashSet<>();
     static Trees trees;
     static CompilationUnitTree unit;
     static final Map<Tree,Element> symbols = new IdentityHashMap<>();
@@ -246,7 +247,7 @@ class Atlas {
             }
             if(type.endsWith("Audit") && n.equals("write"))
                 return step(t,"AUDIT","Audit.write","",args.toArray(Value[]::new));
-            if(type.equals("java.lang.String") && Set.of("trim","strip","toLowerCase","toUpperCase","substring","replace","concat","valueOf").contains(n)){
+            if(conversions.contains(type+"#"+n)){
                 args.add(recv); return step(t,"TRANSFORM",n+"()","",args.toArray(Value[]::new));
             }
             if(n.equals("super") || (type.equals("java.lang.Object") || type.equals("java.lang.Record")) && n.equals("<init>")) return EMPTY;
@@ -276,7 +277,26 @@ class Atlas {
                 vars=merge(t,yes,vars); heap=merge(t,yesHeap,heap);
                 return step(t,"POSSIBLE","?:","",x,y);
             }
+            if(t instanceof SwitchExpressionTree choice) {
+                List<Value> sources=new ArrayList<>();
+                sources.add(expr(choice.getExpression()));
+                for(CaseTree arm:choice.getCases()) {
+                    if(arm.getBody() instanceof ExpressionTree x) {
+                        var savedVars=new HashMap<>(vars);
+                        var savedHeap=new HashMap<>(heap);
+                        sources.add(expr(x));
+                        vars=savedVars; heap=savedHeap;
+                    } else if(!(arm.getBody() instanceof ThrowTree)) {
+                        emit("D",loc(arm),"Switch-Block nicht modelliert");
+                    }
+                }
+                return step(t,"SELECT","switch","",sources.toArray(Value[]::new));
+            }
             if(t instanceof NewClassTree c) {
+                if(e!=null && conversions.contains(e.getEnclosingElement()+"#<init>")) {
+                    return step(t,"TRANSFORM",c.getIdentifier().toString(),"",
+                            c.getArguments().stream().map(this::expr).toArray(Value[]::new));
+                }
                 Value obj=step(t,"NEW",c.getIdentifier().toString(),"");
                 call(t,obj,c.getArguments()); return obj;
             }
@@ -358,6 +378,10 @@ class Atlas {
         }
     }
     public static void main(String[] args) throws Exception {
+        for(String rule: Files.readAllLines(Path.of(args[3]))) {
+            String[] parts=rule.split(" ");
+            for(int i=1;i<parts.length;i++) conversions.add(parts[0]+"#"+parts[i]);
+        }
         root=Path.of(args[0]).toAbsolutePath().normalize();
         JavaCompiler compiler=ToolProvider.getSystemJavaCompiler();
         try(var fm=compiler.getStandardFileManager(null,Locale.ROOT,java.nio.charset.StandardCharsets.UTF_8)) {

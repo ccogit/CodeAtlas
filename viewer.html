@@ -51,7 +51,7 @@ const kinds={module:'architecture',class:'class',method:'method',field:'flow'};
 const mode=n=>kinds[n.kind]||'flow';
 const structural=['CALLS','DEPENDS_ON','MODULE','DECLARES'];
 const views={architecture:'Module',class:'Klassen',method:'Aufrufe',flow:'Attributfluss'};
-const captions={GUARD:'Bedingung',HTTP:'Eingabe',READ:'Lesen',WRITE:'Schreiben',AUDIT:'Ausgabe',DB:'Datenbank',PARAM:'Parameter',ASSIGN:'Zuweisung',TRANSFORM:'Verarbeitung',RETURN:'Rückgabe',UNKNOWN:'Offene Grenze',POSSIBLE:'Alternative',CONST:'Konstante',NEW:'Objekt',class:'Klasse',method:'Methode',module:'Modul'};
+const captions={SELECT:'Auswahlregel',GUARD:'Bedingung',HTTP:'Eingabe',READ:'Lesen',WRITE:'Schreiben',AUDIT:'Ausgabe',DB:'Datenbank',PARAM:'Parameter',ASSIGN:'Zuweisung',TRANSFORM:'Verarbeitung',RETURN:'Rückgabe',UNKNOWN:'Offene Grenze',POSSIBLE:'Alternative',CONST:'Konstante',NEW:'Objekt',class:'Klasse',method:'Methode',module:'Modul'};
 const tone=k=>['DB','AUDIT'].includes(k)?'#14946f':['WRITE','TRANSFORM','POSSIBLE','UNKNOWN'].includes(k)?'#d58029':'#647bea';
 for(const [v,title] of Object.entries(views)){
  if(data.nodes.some(n=>mode(n)===v)) $('view').add(new Option(title,v));
@@ -111,6 +111,7 @@ function inspect(n){
   elem(panel,'h3','Methodenkontext');elem(panel,'code',context);
   if(nodes.has(context))elem(panel,'button','Zur Methode',()=>pick(context));
  }
+ if(n.kind==='SELECT') elem(panel,'p','Die Auswahl hängt vom Schlüssel ab. Der Graph zeigt mögliche Ergebniszweige gemeinsam.');
  if(n.kind==='UNKNOWN') elem(panel,'p','Unaufgelöster Aufruf. Der belegte Wertpfad endet hier.');
  if(n.kind==='field' || n.field) {
   elem(panel,'h3','Zugriffe');

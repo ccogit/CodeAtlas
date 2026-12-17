@@ -16,6 +16,12 @@ internal data class Edge(val a:String, val b:String, val kind:String, val at:Str
 
 /** A single read action owns every PSI reference. Only plain data leaves it. */
 internal class Analyzer(private val project:Project) {
+    private val conversions = javaClass.getResourceAsStream("/conversions.txt")!!.bufferedReader().useLines { lines ->
+        lines.flatMap { line ->
+            val names = line.split(' ')
+            names.drop(1).map { names.first() + "#" + it }
+        }.toSet()
+    }
     private val nodes = linkedMapOf<String,Node>()
     private val edges = linkedSetOf<Edge>()
     private val positions = linkedMapOf<String,Location>()
@@ -222,6 +228,11 @@ internal class Analyzer(private val project:Project) {
                         notes.add(listOf(place(s),"Bedingung · statische Alternativen"))
                     }
                     is PsiThrowStatement -> done=true
+                    is PsiTryStatement -> {
+                        notes.add(listOf(place(s),"Nur regulärer try-Pfad, ohne Ausnahmebehandlung"))
+                        block(s.tryBlock)
+                        block(s.finallyBlock)
+                    }
                     is PsiLoopStatement -> {
                         notes.add(listOf(place(s),"Schleife · ein Durchlauf"))
                         statement(s.body)
@@ -267,6 +278,21 @@ internal class Analyzer(private val project:Project) {
                     is PsiPolyadicExpression -> step(e,"TRANSFORM",e.operationTokenType.toString(),"",
                         *e.operands.map{eval(it)}.toTypedArray())
                     is PsiConditionalExpression -> step(e,"POSSIBLE","?:","",eval(e.thenExpression),eval(e.elseExpression))
+                    is PsiSwitchExpression -> {
+                        val sources = mutableListOf(eval(e.expression))
+                        for(arm in e.body?.statements.orEmpty()) {
+                            val body=(arm as? PsiSwitchLabeledRuleStatement)?.body
+                            if(body is PsiExpressionStatement) {
+                                val saved=vars.toMutableMap()
+                                val savedHeap=heap.toMutableMap()
+                                sources.add(eval(body.expression))
+                                vars=saved;heap=savedHeap
+                            } else if(body !is PsiThrowStatement) {
+                                notes.add(listOf(place(arm),"Switch-Block nicht modelliert"))
+                            }
+                        }
+                        step(e,"SELECT","switch","",*sources.toTypedArray())
+                    }
                     is PsiCallExpression -> call(e)
                     else -> {notes.add(listOf(place(e),"Ausdruck nicht modelliert"));Value()}
                 }
@@ -281,6 +307,8 @@ internal class Analyzer(private val project:Project) {
                 val cls=m?.containingClass
                 val type=cls?.name.orEmpty()
                 if(e is PsiNewExpression) {
+                    if(cls?.qualifiedName+"#<init>" in conversions)
+                        return step(e,"TRANSFORM",type,"",*args.toTypedArray())
                     if(cls?.isRecord==true) cls.recordComponents.zip(args).forEach { (p,x) ->
                         val key=ids[p] ?: return@forEach
                         heap[recv.obj to key]=step(e,"WRITE",p.name,key,x)
@@ -293,7 +321,7 @@ internal class Analyzer(private val project:Project) {
                 }
                 if(cls?.isRecord==true && args.isEmpty() && cls.recordComponents.any { it.name==name })
                     return read(e,recv.obj,ids[cls]+"#"+name)
-                if(cls?.qualifiedName=="java.lang.String" && name in setOf("trim","strip","toLowerCase","toUpperCase","substring","replace","concat","valueOf"))
+                if(cls?.qualifiedName+"#"+name in conversions)
                     return step(e,"TRANSFORM","$name()","",*(args+recv).toTypedArray())
                 if(name=="save" && type.endsWith("Repository") && args.size==1) {
                     var found=false
