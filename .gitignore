@@ -7,3 +7,6 @@ report.html
 flow.html
 trace.html
 test-output/
+
+intellij/.gradle/
+intellij/.idea/

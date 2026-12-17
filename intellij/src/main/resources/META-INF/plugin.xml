@@ -1,0 +1,24 @@
+<idea-plugin>
+  <id>io.github.ccogit.codeatlas</id>
+  <name>CodeAtlas</name>
+  <version>0.2.0</version>
+  <vendor>ccogit</vendor>
+  <idea-version since-build="243"/>
+  <description>Local Java architecture, call graphs and field-level data flow with navigation to source.</description>
+  <depends>com.intellij.modules.platform</depends>
+  <depends>com.intellij.java</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <toolWindow id="CodeAtlas" anchor="bottom" factoryClass="atlas.AtlasWindow"/>
+  </extensions>
+  <actions>
+    <group id="CodeAtlas.Menu" text="CodeAtlas" popup="true">
+      <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+      <action id="CodeAtlas.Field" class="atlas.FieldAction" text="Trace Attribute"/>
+      <action id="CodeAtlas.Method" class="atlas.MethodAction" text="Show Call Graph"/>
+      <action id="CodeAtlas.Class" class="atlas.ClassAction" text="Show Dependencies"/>
+      <action id="CodeAtlas.Module" class="atlas.ModuleAction" text="Analyze Architecture"/>
+    </group>
+  </actions>
+</idea-plugin>

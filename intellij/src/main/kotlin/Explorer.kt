@@ -1,0 +1,201 @@
+package atlas
+
+import com.google.gson.Gson
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.*
+import com.intellij.openapi.application.*
+import com.intellij.openapi.editor.event.DocumentEvent
+import com.intellij.openapi.editor.event.DocumentListener
+import com.intellij.openapi.editor.EditorFactory
+import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
+import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.wm.*
+import com.intellij.psi.*
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.ui.content.ContentFactory
+import com.intellij.ui.jcef.*
+import com.intellij.util.Alarm
+import com.intellij.util.concurrency.AppExecutorUtil
+import java.awt.BorderLayout
+import java.awt.FlowLayout
+import java.awt.event.MouseAdapter
+import java.awt.event.MouseEvent
+import javax.swing.*
+
+private const val NAME = "CodeAtlas"
+private fun window(project: Project) = ToolWindowManager.getInstance(project).getToolWindow(NAME)
+
+abstract class InspectAction(private val type: Class<out PsiElement>?) : AnAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    private fun subject(e: AnActionEvent): PsiElement? {
+        val expected = type ?: return null
+        val editor = e.getData(CommonDataKeys.EDITOR)
+        val file = e.getData(CommonDataKeys.PSI_FILE)
+        val offset = editor?.caretModel?.offset
+        val leaf = if (offset != null) file?.findElementAt(offset) else null
+        val selection = e.getData(CommonDataKeys.PSI_ELEMENT)
+        val ref = leaf?.parent as? PsiReferenceExpression
+        val item = ref?.resolve()
+        if (expected==PsiField::class.java && item is PsiMethod && item.parameterList.parametersCount==0) {
+            item.containingClass?.recordComponents?.firstOrNull { it.name==item.name }?.let { return it }
+        }
+        val candidate = when {
+            expected == PsiField::class.java && leaf?.parent is PsiRecordComponent -> leaf.parent
+            expected.isInstance(item) -> item
+            expected.isInstance(selection) -> selection
+            leaf != null -> PsiTreeUtil.getParentOfType(leaf, expected, false)
+            selection is PsiJavaFile && expected == PsiClass::class.java -> selection.classes.firstOrNull()
+            else -> null
+        }
+        return candidate?.takeIf { it.isValid && it.containingFile is PsiJavaFile }
+    }
+
+    override fun update(e: AnActionEvent) {
+        e.presentation.isEnabled = e.project != null && (type == null || subject(e) != null)
+    }
+
+    override fun actionPerformed(e: AnActionEvent) {
+        val project = e.project ?: return
+        val tw = window(project) ?: return
+        val element = subject(e)
+        if (type != null && element == null) return
+        val pointer = element?.let { SmartPointerManager.createPointer(it) }
+        val module = if (type == null) e.getData(LangDataKeys.MODULE)?.name else null
+        tw.activate {
+            (tw.contentManager.getContent(0)?.component as? Explorer)?.request(pointer, module)
+        }
+    }
+}
+
+class FieldAction : InspectAction(PsiField::class.java)
+class MethodAction : InspectAction(PsiMethod::class.java)
+class ClassAction : InspectAction(PsiClass::class.java)
+class ModuleAction : InspectAction(null)
+
+class AtlasWindow : ToolWindowFactory {
+    override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
+        val panel = Explorer(project)
+        val content = ContentFactory.getInstance().createContent(panel, "", false)
+        content.setDisposer(panel)
+        toolWindow.contentManager.addContent(content)
+    }
+}
+
+private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposable {
+    private val status = JLabel("CodeAtlas")
+    private val auto = JCheckBox("Automatisch", true)
+    private val timer = Alarm(Alarm.ThreadToUse.SWING_THREAD, this)
+    private var selected: SmartPsiElementPointer<out PsiElement>? = null
+    private var module: String? = null
+    private var revision = 0
+    private var dirty = false
+    private var disposed = false
+    private var pending: java.util.concurrent.Future<*>? = null
+    private var locations: Map<String, Location> = emptyMap()
+    private val browser = if (JBCefApp.isSupported()) JBCefBrowser() else null
+    private val query = browser?.let { JBCefJSQuery.create(it) }
+    private val list = JList<String>()
+    private var keys: List<String> = emptyList()
+    private val template = javaClass.getResourceAsStream("/viewer.html")!!.bufferedReader().use { it.readText() }
+
+    init {
+        val toolbar = JPanel(FlowLayout(FlowLayout.LEFT))
+        toolbar.add(JButton("Architektur").apply { addActionListener { request(null, null) } })
+        toolbar.add(JButton("Aktualisieren").apply { addActionListener { refresh() } })
+        toolbar.add(auto)
+        toolbar.add(status)
+        add(toolbar, BorderLayout.NORTH)
+        if (browser != null && query != null) {
+            Disposer.register(this, browser)
+            Disposer.register(this, query)
+            query.addHandler { id ->
+                ApplicationManager.getApplication().invokeLater { navigate(id) }
+                null
+            }
+            add(browser.component, BorderLayout.CENTER)
+        } else {
+            add(JScrollPane(list), BorderLayout.CENTER)
+            list.addMouseListener(object : MouseAdapter() {
+                override fun mouseClicked(e: MouseEvent) {
+                    if (e.clickCount == 2) keys.getOrNull(list.selectedIndex)?.let { navigate(it) }
+                }
+            })
+        }
+        EditorFactory.getInstance().eventMulticaster.addDocumentListener(object : DocumentListener {
+            override fun documentChanged(event: DocumentEvent) {
+                val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
+                if (file.extension != "java") return
+                ApplicationManager.getApplication().invokeLater {
+                    if (project.isDisposed || disposed || !auto.isSelected) return@invokeLater
+                    if (!com.intellij.openapi.roots.ProjectFileIndex.getInstance(project).isInContent(file)) return@invokeLater
+                    dirty = true
+                    timer.cancelAllRequests()
+                    if (isShowing) timer.addRequest({ refresh() }, 900)
+                }
+            }
+        }, this)
+        addHierarchyListener { if (isShowing && dirty && auto.isSelected) refresh() }
+        timer.addRequest({ if (revision == 0) refresh() }, 150)
+    }
+
+    private fun navigate(id: String) {
+        if (project.isDisposed || disposed) return
+        val pos = locations[id] ?: return
+        if (pos.file.isValid) OpenFileDescriptor(project, pos.file, pos.offset).navigate(true)
+    }
+
+    fun request(pointer: SmartPsiElementPointer<out PsiElement>?, name: String?) {
+        selected = pointer
+        module = name
+        refresh()
+    }
+
+    private fun refresh() {
+        dirty = false
+        timer.cancelAllRequests()
+        pending?.cancel(false)
+        val serial = ++revision
+        val pointer = selected
+        val mod = module
+        status.text = "Analysiere Java-Projekt …"
+        pending = ReadAction.nonBlocking<Report> {
+            val element = pointer?.element
+            if (pointer != null && element == null) Report.empty("Symbol nicht mehr vorhanden")
+            else Analyzer(project).scan(element, mod)
+        }.inSmartMode(project).withDocumentsCommitted(project).expireWith(this)
+            .finishOnUiThread(ModalityState.nonModal()) { report ->
+                if (serial == revision && !disposed) showReport(report)
+            }.submit(AppExecutorUtil.getAppExecutorService())
+    }
+
+    private fun showReport(report: Report) {
+        locations = report.locations
+        status.text = report.summary
+        if (browser != null && query != null) {
+            val js = query.inject("id")
+            val html = template.replace("/*IDE_BRIDGE*/", "window.atlasOpen = function(id){ $js };")
+                .replace("/*GRAPH*/", report.json)
+            browser.loadHTML(html)
+        } else {
+            status.text += " · JCEF fehlt – Doppelklick öffnet Quelltext"
+            keys = locations.keys.toList()
+            list.setListData(keys.map { report.labels[it] ?: it }.toTypedArray())
+        }
+    }
+
+    override fun dispose() { disposed=true; pending?.cancel(false); locations = emptyMap() }
+}
+
+internal data class Location(val file: VirtualFile, val offset: Int)
+internal class Report(val json: String, val locations: Map<String,Location>,
+                      val labels: Map<String,String>, val summary: String) {
+    companion object {
+        fun empty(message: String) = Report(Gson().toJson(mapOf("view" to "architecture",
+            "nodes" to emptyList<String>(), "edges" to emptyList<String>(),
+            "diagnostics" to listOf(listOf("CodeAtlas",message)))), emptyMap(),emptyMap(),message)
+    }
+}

@@ -4,7 +4,11 @@
 
 CodeAtlas liest Java-Quellcode mit der Compiler-API des JDK. Du kannst Module, Klassen, Methoden und einzelne Feldzugriffe untersuchen. Die Berichte funktionieren als lokale HTML-Dateien ohne Server, Cloud, KI oder CDN.
 
-## In zwei Minuten ausprobieren
+## IntelliJ IDEA
+
+Das [native Plugin](intellij/README.md) ergänzt die CLI. Es nutzt die Java-Indizes von IntelliJ und benötigt weder Python noch einen CLI-Scan. Im Editor ein Java-Feld auswählen und im Kontextmenü **CodeAtlas → Trace Attribute** anklicken. Ein Klick auf einen Knoten öffnet die Quellstelle.
+
+## CLI in zwei Minuten ausprobieren
 
 Voraussetzungen sind ein vollständiges JDK 21 mit `java` im PATH und Python ab 3.10 mit SQLite. Beide müssen lokal installiert sein. Für den Scanner sind keine Python-Pakete, keine Maven-Installation und kein Datenbankdienst erforderlich. Die Beispiele verwenden `python3`. Unter Windows kann dafür `py -3` verwendet werden.
 

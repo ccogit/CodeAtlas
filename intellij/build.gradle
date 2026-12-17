@@ -1,0 +1,80 @@
+// Offline build using the Java plugin and Kotlin compiler bundled in IDEA 2024.3.
+plugins { id 'base' }
+version = '0.2.0'
+def home = providers.gradleProperty('ideaHome').orElse(providers.environmentVariable('IDEA_HOME'))
+def ide = file(home.getOrElse('missing-idea-home'))
+def compiler = fileTree(new File(ide,'plugins/Kotlin/kotlinc/lib')) { include '*.jar' }
+def sdk = files(['lib', 'plugins/java/lib'].collect { dir ->
+    fileTree(new File(ide, dir)) { include '*.jar' }
+})
+def classesDir = layout.buildDirectory.dir('atlas-classes')
+def sources = fileTree('src/main/kotlin') { include '**/*.kt' }
+tasks.register('compilePlugin', JavaExec) {
+    inputs.files(sources, sdk, compiler)
+    outputs.dir(classesDir)
+    classpath = compiler
+    mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
+    maxHeapSize = '1g'
+    doFirst {
+        if (compiler.isEmpty() || sdk.isEmpty()) throw new GradleException('Set IDEA_HOME to IDEA 2024.3 with Java and Kotlin plugins.')
+        delete classesDir
+        args '-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', sdk.asPath, '-d', classesDir.get().asFile
+        args sources.files
+    }
+}
+tasks.register('pluginJar', Jar) {
+    dependsOn 'compilePlugin'
+    from classesDir
+    from 'src/main/resources'
+    from '../viewer.html'
+}
+tasks.register('buildPlugin', Zip) {
+    dependsOn 'pluginJar'
+    into('CodeAtlas/lib') { from tasks.named('pluginJar') }
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+assemble.dependsOn buildPlugin
+
+// The integration test runs inside the IJ test platform, in an isolated IDE profile.
+repositories { mavenCentral() }
+configurations { fixture }
+dependencies {
+    fixture 'junit:junit:4.13.2'
+    fixture 'org.opentest4j:opentest4j:1.3.0'
+}
+def testDeps = findProperty('testJars') ? fileTree(property('testJars')) { include '*.jar' } : configurations.fixture
+def testCp = files(sdk, fileTree(new File(ide,'lib/modules')) { include '*.jar' },
+        fileTree(new File(ide,'plugins/java/lib/modules')) { include '*.jar' }, testDeps, classesDir)
+def testOut = layout.buildDirectory.dir('atlas-tests')
+tasks.register('compileFixture', JavaExec) {
+    dependsOn 'compilePlugin'
+    classpath = compiler
+    mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
+    doFirst {
+        args '-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', testCp.asPath,
+            "-Xfriend-paths=${classesDir.get().asFile}", '-d', testOut.get().asFile, 'src/test/kotlin/AtlasTest.kt'
+    }
+}
+tasks.register('testPlugin', JavaExec) {
+    dependsOn 'compileFixture'
+    mainClass = 'org.junit.runner.JUnitCore'
+    args 'atlas.AtlasTest'
+    classpath = files(testCp,testOut)
+    enableAssertions = true
+    systemProperties 'java.awt.headless':'true', 'idea.home.path':ide.absolutePath,
+        'idea.platform.prefix':'Idea', 'idea.load.plugins.id':'com.intellij.java',
+        'idea.force.use.core.classloader':'true', 'idea.classpath.index.enabled':'false',
+        'java.system.class.loader':'com.intellij.util.lang.PathClassLoader',
+        'jna.boot.library.path':new File(ide,'lib/jna/amd64').absolutePath
+    ['config','plugins','system'].each { systemProperty "idea.${it}.path", layout.buildDirectory.dir("test-ide/$it").get().asFile.absolutePath }
+    ['java.lang','java.util','java.io','java.nio','java.net','java.lang.reflect','sun.nio.ch'].each {
+        jvmArgs "--add-opens=java.base/$it=ALL-UNNAMED"
+    }
+    ['java.awt','java.awt.event','java.awt.peer','javax.swing','javax.swing.text','sun.awt','sun.font','sun.swing'].each {
+        jvmArgs "--add-opens=java.desktop/$it=ALL-UNNAMED"
+    }
+}

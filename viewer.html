@@ -43,6 +43,7 @@ summary{cursor:pointer}
 <div class="tools"><button id="minus">−</button><button id="fit">Einpassen</button><button id="plus">+</button></div></article>
 <aside id="panel"></aside></main>
 <script>
+/*IDE_BRIDGE*/
 const data=/*GRAPH*/;
 const $=id=>document.getElementById(id), svg=$('map'), panel=$('panel');
 const nodes=new Map(data.nodes.map(n=>[n.id,n]));
@@ -90,6 +91,7 @@ function walk(starts,es,back=false,end=''){
 }
 function reset(){focus=reach=target=scope='';picking=false}
 function pick(id){
+ if(window.atlasOpen) window.atlasOpen(id);
  if(picking && focus && mode(nodes.get(id))===view && nodes.get(id).kind!=='field'){
   target=id;reach='route';picking=false;
  }else{
@@ -152,7 +154,7 @@ function render(){
  const selected=nodes.get(focus);
  let list=data.nodes.filter(n=>mode(n)===view && n.kind!=='field' && (!scope||n.method===scope));
  const seeds=selected?.kind==='field'?list.filter(n=>n.field===focus).map(n=>n.id):focus?[focus]:[];
- if(reach || selected?.kind==='field'){
+ if(reach || selected?.kind==='field' || (focus && data.focus===focus && !picking)){
   const ids=reach?walk(seeds,edges,reach==='upstream',target):
      [...new Set([...walk(seeds,edges,true),...walk(seeds,edges)])];
   list=ids.map(id=>nodes.get(id));
@@ -262,6 +264,7 @@ document.onkeydown=e=>{
 $('link').onclick=()=>{location.hash=new URLSearchParams({view,focus,reach,target,scope}).toString();$('link').textContent='In Adresszeile ✓'};
 function restore(){
  const h=new URLSearchParams(location.hash.slice(1));reset();
+ if(!location.hash && nodes.has(data.focus))focus=data.focus;
  view=Object.hasOwn(views,h.get('view'))?h.get('view'):data.view;
  if(nodes.has(h.get('focus'))){focus=h.get('focus');view=mode(nodes.get(focus))}
  if(nodes.has(h.get('target')))target=h.get('target');
