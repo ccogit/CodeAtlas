@@ -62,4 +62,4 @@ Feldmatrix `demo/lineage.csv` stimmt exakt mit den statisch gefundenen Quellen �
 
 ## 6. Acceptance 체ber alle Epics
 
-1. Qualit채tsbefehl gr체n, Feldvergleich 18 von 18.
+1. Qualit채tsbefehl gr체n, Feldvergleich 20 von 20.

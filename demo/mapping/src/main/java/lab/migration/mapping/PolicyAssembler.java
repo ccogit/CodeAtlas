@@ -15,7 +15,7 @@ public class PolicyAssembler {
         input.validate(row);
         Vertrag vertrag = vertrag(row.vertrag());
         vertrag.setPartner(partner(row.partner()));
-        vertrag.setRisiko(risiko(row.risiko(), row.deckung(), row.selbstbeteiligung()));
+        for (HostRisiko risiko : row.risiken()) vertrag.getRisiken().add(risiko(risiko));
         vertrag.setBeitrag(beitrag(row.beitrag()));
         vertrag.setVorgang(vorgang(row.vorgang(), vertrag.getStatus(), vertrag.getBeitrag()));
         dates.validate(vertrag.getEffectiveDate(), vertrag.getExpiryDate());
@@ -41,18 +41,20 @@ public class PolicyAssembler {
         return partner;
     }
 
-    private Risiko risiko(HostRisiko host, HostDeckung hostDeckung, HostSelbstbeteiligung hostSelbstbeteiligung) {
+    private Risiko risiko(HostRisiko host) {
         Risiko risiko = new Risiko();
+        risiko.setRiskNumber(RiskNumberRule.apply(host.riskNo()));
         risiko.setPostalCode(PostalCodeRule.apply(host.postal()));
         risiko.setCountry(CountryRule.apply(host.countryCode()));
-        risiko.setDeckung(deckung(hostDeckung, hostSelbstbeteiligung));
+        for (HostDeckung deckung : host.deckungen()) risiko.getDeckungen().add(deckung(deckung));
         return risiko;
     }
 
-    private Deckung deckung(HostDeckung host, HostSelbstbeteiligung hostSelbstbeteiligung) {
+    private Deckung deckung(HostDeckung host) {
         Deckung deckung = new Deckung();
+        deckung.setCoverageType(CoverageTypeRule.apply(host.coverageCode()));
         deckung.setInsuredSum(InsuredSumRule.apply(host.sumCents()));
-        deckung.setSelbstbeteiligung(selbstbeteiligung(hostSelbstbeteiligung));
+        deckung.setSelbstbeteiligung(selbstbeteiligung(host.selbstbeteiligung()));
         return deckung;
     }
 
