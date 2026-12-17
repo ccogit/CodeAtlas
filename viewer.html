@@ -33,15 +33,24 @@ svg g[role],.edge{cursor:pointer}
 code{font:12px/1.6 monospace;white-space:pre-wrap}
 summary{cursor:pointer}
 @media(max-width:800px){main{grid-template-columns:1fr;grid-template-rows:55% 45%}aside{border-top:1px solid var(--line)}nav,header{padding:7px}header small{display:none}body{min-height:650px}}
+#batch{padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);max-height:34vh;overflow:auto}
+#batch .stations{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+#batch button{flex:1;min-width:145px;text-align:left;overflow-wrap:anywhere}
+#batch button strong,#batch button small{display:block}
+#batch .confirmed{border-color:#14946f;border-left-width:5px}
+#batch select{max-width:100%}
 </style>
+<!--MIGRATION_STYLE-->
 <header><span class="logo">λ</span><strong>CodeAtlas</strong><small>JAVA EXPLORER</small>
 <div style="position:relative"><input id="search" placeholder="Symbol suchen     /" aria-label="Symbol suchen" autocomplete="off"><div id="results"></div></div>
 <button class="push" id="diag">Hinweise</button><button id="theme">Hell / Dunkel</button><button id="save">SVG ↓</button></header>
 <nav><select id="view" aria-label="Ansicht"></select>
-<button id="all">Übersicht</button><button id="upstream">← Herkunft</button><button id="downstream">Verwendung →</button><button id="path">Pfad wählen</button><button id="link" class="push">Direktlink</button></nav>
+<button id="all">Übersicht</button><button id="detail" hidden>Java-Schritte</button><button id="upstream">← Herkunft</button><button id="downstream">Verwendung →</button><button id="path">Pfad wählen</button><button id="link" class="push">Direktlink</button></nav>
+<section id="batch" hidden aria-label="Spring Batch"></section>
 <main><article><svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="Interaktive Projektkarte"></svg><small id="count"></small>
 <div class="tools"><button id="minus">−</button><button id="fit">Einpassen</button><button id="plus">+</button></div></article>
 <aside id="panel"></aside></main>
+<!--ELK-->
 <script>
 /*IDE_BRIDGE*/
 const data=/*GRAPH*/;
@@ -51,7 +60,7 @@ const kinds={module:'architecture',class:'class',method:'method',field:'flow'};
 const mode=n=>kinds[n.kind]||'flow';
 const structural=['CALLS','DEPENDS_ON','MODULE','DECLARES'];
 const views={architecture:'Module',class:'Klassen',method:'Aufrufe',flow:'Attributfluss'};
-const captions={SELECT:'Auswahlregel',GUARD:'Bedingung',HTTP:'Eingabe',READ:'Lesen',WRITE:'Schreiben',AUDIT:'Ausgabe',DB:'Datenbank',PARAM:'Parameter',ASSIGN:'Zuweisung',TRANSFORM:'Verarbeitung',RETURN:'Rückgabe',UNKNOWN:'Offene Grenze',POSSIBLE:'Alternative',CONST:'Konstante',NEW:'Objekt',class:'Klasse',method:'Methode',module:'Modul'};
+const captions={field:'Attribut',SELECT:'Auswahlregel',GUARD:'Bedingung',HTTP:'Eingabe',READ:'Lesen',WRITE:'Schreiben',AUDIT:'Ausgabe',DB:'Datenbank',PARAM:'Parameter',ASSIGN:'Zuweisung',TRANSFORM:'Verarbeitung',RETURN:'Rückgabe',UNKNOWN:'Offene Grenze',POSSIBLE:'Alternative',CONST:'Konstante',NEW:'Objekt',class:'Klasse',method:'Methode',module:'Modul'};
 const tone=k=>['DB','AUDIT'].includes(k)?'#14946f':['WRITE','TRANSFORM','POSSIBLE','UNKNOWN'].includes(k)?'#d58029':'#647bea';
 for(const [v,title] of Object.entries(views)){
  if(data.nodes.some(n=>mode(n)===v)) $('view').add(new Option(title,v));
@@ -89,7 +98,28 @@ function walk(starts,es,back=false,end=''){
  const path=[]; for(let id=end;id;id=prev.get(id)) path.push(id);
  return path.reverse();
 }
-function reset(){focus=reach=target=scope='';picking=false}
+let revision=0,elk;
+const title=n=>n.field && ['field','READ','WRITE'].includes(n.kind)?n.field.split(':').pop().split('.').pop().replace('#','.'):n.label;
+function methodName(n){
+ return (n.method||'').split('(')[0].split('.').pop().replace('#','.');
+}
+// Find one shortest witness per destination, without connecting separate executions.
+function witnesses(starts,back){
+ const adj=neighbors(edges,back), prev=new Map(starts.map(id=>[id,null])), q=[...starts], paths=[];
+ for(const a of q){
+  const n=nodes.get(a);
+  const end=back?['HTTP','READ','UNKNOWN','CONST','PARAM']:['DB','AUDIT','WRITE','UNKNOWN'];
+  if(prev.get(a) && end.includes(n.kind) && (n.kind!=='PARAM'||!adj.has(a))){
+   const path=[];
+   for(let id=a;id;id=prev.get(id))path.push(nodes.get(id));
+   paths.push(back?path:path.reverse());
+  }
+  for(const b of adj.get(a)||[])if(!prev.has(b)){prev.set(b,a);q.push(b)}
+ }
+ return paths;
+}
+let detailed=false,chosen='',routesPanel=[];
+function reset(){batchChoice=null;detailed=false;chosen='';focus=reach=target=scope='';picking=false}
 function pick(id){
  if(window.atlasOpen) window.atlasOpen(id);
  if(picking && focus && mode(nodes.get(id))===view && nodes.get(id).kind!=='field'){
@@ -102,7 +132,32 @@ function pick(id){
 function inspect(n){
  panel.replaceChildren();
  elem(panel,'h3',captions[n.kind]||n.kind);
- elem(panel,'h2',n.label);
+ elem(panel,'h2',title(n));
+ if(view==='flow'){
+  if(data.focus!==focus && nodes.get(data.focus)?.kind==='field')
+   elem(panel,'button','↩ '+title(nodes.get(data.focus)),()=>pick(data.focus));
+  const obj=nodes.get(n.receiver);
+  if(obj)elem(panel,'button','Objekt · '+title(obj)+' · '+obj.at,()=>pick(obj.id));
+  if(routesPanel.length){
+   elem(panel,'h3','Herkunft und Verwendung');
+   elem(panel,'p','Jede Zeile zeigt einen eigenen belegten Abschnitt. Gleiche Feldnamen belegen keine gemeinsame Objektinstanz.');
+   for(const {path,back} of routesPanel){
+    const end=back?path[0]:path.at(-1);
+    const site=back?path.at(-1):path[0];
+    elem(panel,'button',(back?'Von ':'Nach ')+title(end)+' · '+methodName(site),()=>{chosen=end.id;reach=back?'upstream':'downstream';render()});
+   }
+  }
+  if(!shown.length)elem(panel,'p','Keine modellierten Zugriffe. Analysehinweise prüfen.');
+  else{
+   elem(panel,'h3','Ziele und offene Grenzen');
+   const ends=shown.filter(x=>['DB','AUDIT','WRITE','UNKNOWN'].includes(x.kind));
+   if(!ends.length)elem(panel,'p','Kein Schreibziel im Ausschnitt belegt.');
+   for(const x of ends){
+    elem(panel,'button',captions[x.kind]+' · '+title(x)+' · '+x.at,()=>pick(x.id));
+    if(data.columns?.[x.field])elem(panel,'p','Spaltenzuordnung · '+data.columns[x.field]+' · Speicherung separat prüfen.');
+   }
+  }
+ }
  elem(panel,'code',n.field||n.id);
  elem(panel,'h3','Fundstelle');elem(panel,'code',n.at);
  if(['DB','HTTP','AUDIT'].includes(n.kind)) elem(panel,'p','Regelbasiert · Konvention v1. Kein Nachweis einer Laufzeitausführung.');
@@ -115,8 +170,15 @@ function inspect(n){
  if(n.kind==='UNKNOWN') elem(panel,'p','Unaufgelöster Aufruf. Der belegte Wertpfad endet hier.');
  if(n.kind==='field' || n.field) {
   elem(panel,'h3','Zugriffe');
-  for(const x of data.nodes.filter(x=>x.field===n.field && x.kind!=='field').slice(0,50))
-   elem(panel,'button',x.kind+' · '+x.at,()=>pick(x.id));
+  const accesses=data.nodes.filter(x=>x.field===n.field && x.kind!=='field');
+  function page(start){
+   for(const x of accesses.slice(start,start+30))
+    elem(panel,'button',captions[x.kind]+' · '+x.at,()=>pick(x.id));
+   if(start+30<accesses.length){
+    const more=elem(panel,'button','Weitere Zugriffe',()=>{more.remove();page(start+30)});
+   }
+  }
+  page(0);
  }
  const children=data.edges.filter(e=>e.a===n.id && e.kind==='DECLARES');
  if(children.length) elem(panel,'h3','Enthaltene Symbole');
@@ -133,6 +195,12 @@ function inspect(n){
 }
 function overview(){
  panel.replaceChildren();elem(panel,'h3','Projektübersicht');
+ if(view==='flow' && !scope){
+  elem(panel,'h2','Attribut auswählen');
+  elem(panel,'p','Suche nach Klasse oder Feld, um einen Wert zu verfolgen.');
+  if(nodes.has(data.focus))elem(panel,'button','Zurück zu '+title(nodes.get(data.focus)),()=>pick(data.focus));
+  return;
+ }
  elem(panel,'h2',data.title||views[view]);
  elem(panel,'p','Symbol auswählen oder mit / suchen. Herkunft und Verwendung folgen den gerichteten Kanten.');
  for(const [k,name] of [['HTTP','Quelle / Symbol'],['TRANSFORM','Verarbeitung'],['DB','Ziel']]){
@@ -143,7 +211,78 @@ function overview(){
 }
 function setBox(b){box=b;svg.setAttribute('viewBox',b.join(' '))}
 function zoom(f){const [x,y,w,h]=box;setBox([x+w*(1-f)/2,y+h*(1-f)/2,w*f,h*f])}
-function render(){
+// Keep framework connections out of the Java value graph. A callback is not a value assignment.
+let batchChoice;
+function batchView(selected){
+ const area=$('batch');
+ area.hidden=true;area.replaceChildren();
+ if(!data.steps?.length || selected?.kind!=='field' || !routesPanel.length)return;
+ const candidates=[];
+ for(const step of data.steps){
+  const mapping=new Set(step.mapping),decoding=new Set(step.decoding);
+  for(const {path,back} of routesPanel){
+   const source=path[0],target=path.at(-1);
+   if(source.kind!=='READ'||target.kind!=='WRITE'||!mapping.has(source.method)||!mapping.has(target.method))continue;
+   const decoder=data.nodes.find(n=>n.kind==='WRITE'&&n.field===source.field&&decoding.has(n.method));
+   if(!decoder)continue;
+   const column=data.columns?.[target.field];
+   const rows=(data.commits||[]).filter(r=>r.step===step.name && r.source===source.field.split(':').pop()
+      && r.target===target.field.split(':').pop() && (!column || r.column===column));
+   const item={step,decoder,source,target,column,back};
+   if(rows.length)for(const row of rows)candidates.push({...item,row});
+   else candidates.push(item);
+  }
+ }
+ if(!candidates.length)return;
+ area.hidden=false;
+ const head=elem(area,'div','');head.className='row';
+ elem(head,'strong','Spring Batch');
+ const select=elem(head,'select','');
+ select.setAttribute('aria-label','Step und Datensatz');
+ for(const {step,row,target} of candidates)
+  elem(select,'option',step.name+' · '+(row?row.key+' · '+row.column:title(target)+' · statisch'));
+ const remembered=candidates.findIndex(c=>c.row===batchChoice?.row && c.step===batchChoice?.step && c.target===batchChoice?.target);
+ const related=candidates.findIndex(c=>shown.some(n=>n.id===c.target.id)&&shown.some(n=>n.id===c.source.id));
+ select.selectedIndex=remembered>=0 && (!chosen || [batchChoice.source.id,batchChoice.target.id].includes(chosen))?remembered:Math.max(0,related);
+ const lane=elem(area,'div','');lane.className='stations';
+ const note=elem(area,'small','');
+ function show(){
+  lane.replaceChildren();
+  const {step,decoder,source,target,column,row}=candidates[select.selectedIndex];
+  function station(label,value,id){
+   if(lane.children.length)elem(lane,'span','→');
+   const b=elem(lane,'button','',()=>{if(window.atlasOpen)window.atlasOpen(id);inspect(nodes.get(id))});
+   elem(b,'small',label);elem(b,'strong',value);
+   b.title=nodes.get(id)?.at||'';
+   return b;
+  }
+  const name=id=>methodName({method:id});
+  station(row?.origin||'Decoder',name(decoder.method),decoder.id);
+  station(name(step.reader),title(source)+(row?' · '+row.input:''),step.reader);
+  station(name(step.processor),title(target)+(row?' · '+row.expected:''),step.processor);
+  station('Writer · '+step.name,name(step.writer),step.writer);
+  const state={INSERTED:'Nach Commit neu vorhanden',PRESENT:'Bereits vorhanden oder geändert',MISMATCH:'Abweichung',
+   MISSING:'Zeile fehlt',AMBIGUOUS:'Schlüssel mehrdeutig',UNVERIFIED:'Ungeprüft'};
+  const db=station(row?state[row.status]||'Ungeprüft':'Spaltenzuordnung',
+    (column||row?.column||'Unbekannt')+(row?' · '+row.stored:''),target.field);
+  if(row?.status==='INSERTED')db.className='confirmed';
+  note.textContent=row?'Laufzeitbeleg · '+row.job+' · Step-Ausführung '+row.execution+' · '+row.time+' · Java-Pfad aus aktuellem Quelltext':
+    'Statischer Zusammenhang über die Step-Konfiguration. Kein Commit belegt.';
+ }
+ select.onchange=()=>{
+  const item=candidates[select.selectedIndex];
+  batchChoice=item;
+  if(shown.some(n=>n.id===item.target.id)&&shown.some(n=>n.id===item.source.id))show();
+  else{
+   chosen=item.back?item.source.id:item.target.id;
+   reach=item.back?'upstream':'downstream';
+   render();
+  }
+ };
+ show();
+}
+async function render(){
+ const token=++revision;
  $('view').value=view;
  $('path').textContent=picking?'Ziel anklicken …':'Pfad wählen';
  for(const id of ['upstream','downstream','path']){
@@ -154,10 +293,58 @@ function render(){
  edges=data.edges.filter(e=>edgeKind?e.kind===edgeKind:!structural.includes(e.kind));
  const selected=nodes.get(focus);
  let list=data.nodes.filter(n=>mode(n)===view && n.kind!=='field' && (!scope||n.method===scope));
- const seeds=selected?.kind==='field'?list.filter(n=>n.field===focus).map(n=>n.id):focus?[focus]:[];
- if(reach || selected?.kind==='field' || (focus && data.focus===focus && !picking)){
-  const ids=reach?walk(seeds,edges,reach==='upstream',target):
-     [...new Set([...walk(seeds,edges,true),...walk(seeds,edges)])];
+ let seeds=selected?.kind==='field'?list.filter(n=>n.field===focus).map(n=>n.id):focus?[focus]:[];
+ const count=seeds.length;
+ const fieldView=!!data.columns && selected?.kind==='field' && !picking && reach!=='route';
+ $('detail').hidden=!fieldView;
+ $('detail').textContent=detailed?'Fachlicher Verlauf':'Java-Schritte';
+ routesPanel=[];
+ let summary=null;
+ if(fieldView){
+  const targets=witnesses(seeds,false),sources=witnesses(seeds,true);
+  const rank=p=>({DB:0,WRITE:1,AUDIT:2,UNKNOWN:3}[p.at(-1).kind]??4);
+  targets.sort((a,b)=>rank(a)-rank(b));
+  const distinct=new Map();
+  for(const [paths,back] of [[targets,false],[sources,true]])for(const path of paths){
+   const end=back?path[0]:path.at(-1);
+   const key=[back,end.field,end.at,path[0].at,path.at(-1).at].join('|');
+   if(!distinct.has(key))distinct.set(key,{path,back});
+  }
+  routesPanel=[...distinct.values()];
+  const options=routesPanel.filter(r=>!reach||r.back===(reach==='upstream'));
+  const route=options.find(r=>(r.back?r.path[0]:r.path.at(-1)).id===chosen)||options[0];
+  if(route){
+   seeds=[(route.back?route.path.at(-1):route.path[0]).id];
+   const methods=new Set();
+   if(!detailed)summary=route.path.flatMap((n,i)=>{
+    if(!i||i===route.path.length-1||n.field)return [n];
+    if(n.kind==='TRANSFORM' && n.label.startsWith('Komma '))return [n];
+    const name=methodName(n);
+    if(n.kind==='PARAM' && name && !methods.has(name) && !name.includes('.set') && !route.path.some(x=>x.kind==='TRANSFORM' && x.method===n.method && x.label.startsWith('Komma '))){
+     methods.add(name);return [{...n,label:name,kind:'TRANSFORM'}];
+    }
+    return [];
+   });
+  }
+ }
+ if(selected?.kind==='field' && count>1 && (!reach || data.focus===focus) && !picking && reach!=='route'){
+  const incoming=new Set(edges.map(e=>e.b)), outgoing=new Set(edges.map(e=>e.a));
+  const score=id=>Number(incoming.has(id))+Number(outgoing.has(id));
+  seeds=[seeds.reduce((a,b)=>score(b)>score(a)?b:a)];
+ }
+ if((focus && view==='flow') || reach || selected?.kind==='field' || (focus && data.focus===focus && !picking)){
+  let ids;
+  if(reach)ids=walk(seeds,edges,reach==='upstream',target);
+  else{
+   const up=walk(seeds,edges,true),down=walk(seeds,edges);
+   // Alternate directions so a long ancestry cannot hide the first consumer.
+   const nearby=new Set();
+   for(let i=0;i<Math.max(up.length,down.length);i++){
+    if(i<up.length)nearby.add(up[i]);
+    if(i<down.length)nearby.add(down[i]);
+   }
+   ids=[...nearby];
+  }
   list=ids.map(id=>nodes.get(id));
  }else if(focus){
   const near=new Set([focus,...walk(seeds,edges),...walk(seeds,edges,true)]);
@@ -166,8 +353,15 @@ function render(){
  if(picking && seeds.length) {
   list=walk(seeds,edges).map(id=>nodes.get(id));
  }
+ if(summary){
+  list=summary;
+  edges=summary.slice(1).map((n,i)=>({a:summary[i].id,b:n.id,kind:'Wertfluss · zusammengefasst',at:n.at}));
+ }
+ if(view==='flow' && !focus && !scope)list=[];
+ batchView(selected);
  const total=list.length;
- shown=list.slice(0,180);
+ const limit=view==='flow' && focus && !picking && reach!=='route'?32:180;
+ shown=list.slice(0,limit);
  const ids=new Set(shown.map(n=>n.id));
  const unique=new Map();
  for(const e of edges) if(ids.has(e.a)&&ids.has(e.b)){
@@ -198,16 +392,36 @@ function render(){
   layers.clear();
   shown.forEach((n,i)=>{const k=Math.floor(i/cols);if(!layers.has(k))layers.set(k,[]);layers.get(k).push(n)});
  }
- const width=(fold?cols:lanes)*248;
- const height=(Math.max(0,...layers.keys())+1)*124;
+ let width=(fold?cols:lanes)*248;
+ let height=(Math.max(0,...layers.keys())+1)*124;
+ for(const [k,row] of layers) row.forEach((n,j)=>coords.set(n.id,[width/2+(j-(row.length-1)/2)*248, k*124+16]));
+ const routes=new Map();
+ if(window.ELK && view==='flow' && focus && lines.length && shown.length<=32){
+  try{
+   elk??=new window.ELK();
+   const graph=await elk.layout({id:'atlas-root',
+    layoutOptions:{'elk.algorithm':'layered','elk.direction':svg.clientWidth>950?'RIGHT':'DOWN',
+     'elk.edgeRouting':'ORTHOGONAL','elk.layered.spacing.nodeNodeBetweenLayers':'54'},
+    children:shown.map(n=>({id:n.id,width:216,height:66})),
+    edges:lines.map(([e],i)=>({id:'edge-'+i,sources:[e.a],targets:[e.b]}))});
+   if(token!==revision)return;
+   if(!graph.width || !graph.height)throw Error('Leeres Layout');
+   width=graph.width;height=graph.height;
+   for(const n of graph.children)coords.set(n.id,[n.x+108,n.y]);
+   for(const e of graph.edges){
+    const part=e.sections?.[0];
+    if(part)routes.set(lines[Number(e.id.slice(5))],'M'+[part.startPoint,...(part.bendPoints||[]),part.endPoint].map(p=>p.x+' '+p.y).join(' L'));
+   }
+  }catch(error){console.warn('ELK',error)}
+  if(token!==revision)return;
+ }
  svg.replaceChildren();
  const marker=make('marker',{id:'arrow',markerWidth:8,markerHeight:8,refX:7,refY:4,orient:'auto'});
  make('path',{d:'M0 0 L8 4 L0 8Z',fill:'#889bb6'},marker);
- for(const [k,row] of layers) row.forEach((n,j)=>coords.set(n.id,[width/2+(j-(row.length-1)/2)*248, k*124+16]));
  for(const group of lines){
   const e=group[0], [x,y]=coords.get(e.a),[u,v]=coords.get(e.b),mid=(y+66+v)/2;
-  const d=v>y?'M'+x+' '+(y+66)+' C'+x+' '+mid+' '+u+' '+mid+' '+u+' '+v:
-    'M'+x+' '+(y+66)+' Q'+(x+140)+' '+(y+146)+' '+u+' '+(v+66);
+  const d=routes.get(group) || (v>y?'M'+x+' '+(y+66)+' C'+x+' '+mid+' '+u+' '+mid+' '+u+' '+v:
+    'M'+x+' '+(y+66)+' Q'+(x+140)+' '+(y+146)+' '+u+' '+(v+66));
   const line=make('path',{d,fill:'none',stroke:'#889bb6','stroke-width':2,'marker-end':'url(#arrow)',class:'edge'});
   make('title',{},line,e.kind+' · '+e.at);
   const hit=make('path',{d,fill:'none',stroke:'transparent','stroke-width':15,class:'edge'});
@@ -217,26 +431,31 @@ function render(){
  for(const n of shown){
   const [x,y]=coords.get(n.id),active=seeds.includes(n.id)||n.id===target;
   const g=make('g',{transform:'translate('+(x-108)+' '+y+')',role:'button',tabindex:0,'aria-label':n.label});
-  make('title',{},g,n.id);
+  make('title',{},g,title(n)+' · '+n.at+' · '+(n.method||n.id));
   make('rect',{width:216,height:66,rx:11,fill:color(active?'low':'card'),stroke:color(active?'ink':'line'),'stroke-width':active?2.5:1.5},g);
   make('circle',{cx:16,cy:18,r:4,fill:tone(n.kind)},g);
-  make('text',{x:27,y:22,fill:color('sub'),'font-family':'sans-serif','font-size':11},g,captions[n.kind]||n.kind);
-  make('text',{x:13,y:47,fill:color('fg'),'font-family':'monospace','font-weight':600,'font-size':13},g,n.label.length>24?n.label.slice(0,23)+'…':n.label);
+  const column=n.kind==='WRITE' && data.columns?.[n.field];
+  make('text',{x:27,y:22,fill:color('sub'),'font-family':'sans-serif','font-size':11},g,column?'Spalte · '+column.slice(0,23):captions[n.kind]||n.kind);
+  make('text',{x:13,y:47,fill:color('fg'),'font-family':'monospace','font-weight':600,'font-size':13},g,title(n).length>24?'…'+title(n).slice(-23):title(n));
   g.onclick=()=>pick(n.id);g.onkeydown=e=>{if(e.key==='Enter')pick(n.id)};
  }
- $('count').textContent=total?shown.length+' / '+total+' Knoten · '+lines.length+' Verbindungen'+(total>180?' · begrenzt':''):'Keine Treffer in dieser Ansicht';
+ $('count').textContent=(selected?.kind==='field'?title(selected)+' · '+count+' Zugriffe · '+(count>1 && seeds.length===1?'Einzelzugriff · ':''):'')+(total?shown.length+' / '+total+' Knoten · '+lines.length+' Verbindungen'+(total>limit?' · begrenzt':''):'Keine Treffer in dieser Ansicht');
  bounds=[-35,-48,width+70,height+100];setBox(bounds);
- if(height>1100 && width<1050 && svg.clientWidth>600){
-  const center=coords.get(focus)||coords.get(seeds[0])||[width/2,16];
-  setBox([width/2-460,Math.max(-48,Math.min(height-650,center[1]-320)),920,740]);
+ const w=svg.clientWidth,h=svg.clientHeight;
+ const cropped=w && h && (bounds[2]>w*1.25 || bounds[3]>h*1.25);
+ if(cropped){
+  const [x,y]=coords.get(focus)||coords.get(seeds[0])||coords.get(shown[0]?.id)||[0,0];
+  setBox([x-w*.6,y+33-h*.6,w*1.2,h*1.2]);
  }
+ if(view==='flow' && !focus && !scope)$('count').textContent='Attribut über die Suche wählen';
  if(selected) inspect(selected);else overview();
- if(height>1100)elem(panel,'p','Karte ziehen oder mit „Einpassen“ den gesamten Verlauf anzeigen.');
+ if(cropped)elem(panel,'p','Karte ziehen oder mit „Einpassen“ den gesamten Verlauf anzeigen.');
  if(target) elem(panel,'h2',total?'Pfad · '+total+' Schritte':'Kein modellierter Pfad');
 }
+$('detail').onclick=()=>{detailed=!detailed;render()};
 $('view').onchange=e=>{reset();view=e.target.value;render()};
 $('all').onclick=()=>{reset();render()};
-for(const way of ['upstream','downstream']) $(way).onclick=()=>{reach=way;target='';picking=false;render()};
+for(const way of ['upstream','downstream']) $(way).onclick=()=>{chosen='';reach=way;target='';picking=false;render()};
 $('path').onclick=()=>{picking=!picking;reach=target='';render()};
 $('theme').onclick=()=>{document.body.classList.toggle('dark');render()};
 $('fit').onclick=()=>setBox(bounds);
@@ -265,7 +484,7 @@ document.onkeydown=e=>{
 $('link').onclick=()=>{location.hash=new URLSearchParams({view,focus,reach,target,scope}).toString();$('link').textContent='In Adresszeile ✓'};
 function restore(){
  const h=new URLSearchParams(location.hash.slice(1));reset();
- if(!location.hash && nodes.has(data.focus))focus=data.focus;
+ if(!h.get("focus") && nodes.has(data.focus) && (!h.has("view") || h.get("view")===data.view))focus=data.focus;
  view=Object.hasOwn(views,h.get('view'))?h.get('view'):data.view;
  if(nodes.has(h.get('focus'))){focus=h.get('focus');view=mode(nodes.get(focus))}
  if(nodes.has(h.get('target')))target=h.get('target');
@@ -282,5 +501,6 @@ $('save').onclick=()=>{
  a.href=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 restore();
+/*MIGRATION_UI*/
 </script>
 </html>

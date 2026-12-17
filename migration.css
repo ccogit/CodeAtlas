@@ -1,0 +1,44 @@
+#consult{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;font-size:14px}
+#consult[hidden]{display:none}
+#consult :is(h1,h2,h3,p){margin:0 0 10px}
+#consult h1{font-size:23px;letter-spacing:-.7px}
+#consult h2{font-size:17px}
+#consult header{padding:10px 20px}
+#consult nav{padding:0 16px;gap:0;overflow:auto;flex-wrap:nowrap;flex-shrink:0}
+#consult nav button{border:0;border-bottom:3px solid transparent;padding:12px;border-radius:0;white-space:nowrap}
+#consult nav button.active{border-color:var(--ink)}
+#consult .bar{padding:12px 20px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+#consult .body{display:flex;flex:1;min-height:0}
+#consult .page,#consult .side{padding:6px 20px 30px;flex:1;min-width:0;overflow:auto}
+#consult .side{flex:0 0 clamp(320px,31%,510px);background:var(--card);border-left:1px solid var(--line);padding-top:16px}
+#consult .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px;margin-bottom:16px}
+#consult .tile,#consult section{background:var(--card);text-align:left;border:1px solid var(--line);border-radius:11px;padding:16px;overflow-wrap:anywhere}
+#consult .tile b{font-size:26px;display:block;color:var(--ink)}
+#consult section{margin-bottom:14px}
+#consult :is(button,input,textarea,select){max-width:100%;overflow-wrap:anywhere}
+#consult :is(button.tile:hover,tr[tabindex]:hover,tr.active){background:var(--low);cursor:pointer}
+#consult table{border-spacing:0;width:100%;background:var(--card);text-align:left;font-size:13px;border:1px solid var(--line);border-radius:10px}
+#consult td,#consult th{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere;max-width:380px}
+#consult th{position:sticky;top:-6px;background:var(--low);color:var(--ink);font-weight:600;z-index:1}
+#consult td{white-space:pre-line}
+#consult .side button{margin:3px 4px 5px 0}
+#consult label{display:block;color:var(--sub);margin-top:9px;font-size:13px}
+#consult :is(textarea,label select){display:block;width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--fg);background:var(--card);font:14px system-ui;resize:vertical}
+#consult .path{border-left:3px solid var(--ink);padding:6px 12px;margin:12px 0;overflow-wrap:anywhere;white-space:pre-line}
+#consult .danger{color:#c35427}
+#consult code{overflow-wrap:anywhere}
+#consult .stack{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#consult .muted{color:var(--sub)}
+@media(max-width:850px){#consult .body{flex-direction:column}#consult .side{flex-basis:50%;border-top:1px solid var(--line)}#consult .page{padding:4px 8px}#consult header,#consult .bar{padding:6px}#consult td,#consult th{padding:7px}}
+
+#consult .tree{padding:10px 0;overflow:auto;max-height:420px}
+#consult .branch{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+#consult .child{padding:5px 0 0 14px;border-left:2px solid var(--line);margin:7px 0}
+#consult .child small{display:block;margin-bottom:4px}
+#consult .side .stack button{padding:4px 7px;font-size:12px}
+#consult .side details{margin-bottom:10px}
+#consult .side summary{color:var(--ink);font-weight:600}
+#consult .page td:nth-child(4){min-width:105px}
+#consult .page td:nth-child(2){min-width:165px}
+#consult .page td:first-child{min-width:150px}
+#consult .page tr[tabindex]:focus{outline:2px solid var(--ink)}

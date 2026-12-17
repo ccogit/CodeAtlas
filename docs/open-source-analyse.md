@@ -16,7 +16,7 @@ Die Bestandsaufnahme beruht auf dem [Implementierungsplan](../PLAN.md), dem Quel
 | [Neo4j](https://github.com/neo4j/neo4j) | Option, nicht eingebunden | Persistenter Graphspeicher für komplexe Abfragen. Die CLI nutzt SQLite. |
 | [Archify](https://github.com/tt-a1i/archify) | Experimenteller Export | [graph.py](../graph.py) erzeugt Architektur- und Datenfluss-JSON. Der Archify-Renderer ist nicht eingebettet. Die externe Validierung ist offen. |
 | [Cytoscape.js](https://github.com/cytoscape/cytoscape.js) | Nicht eingebunden | Interaktive Graphnavigation. Derzeit übernimmt das der eigene SVG-Viewer. |
-| [ELK.js](https://github.com/kieler/elkjs) | Nicht eingebunden | Automatische Anordnung großer Graphen. Der Viewer berechnet das Layout selbst. |
+| [ELK.js](https://github.com/kieler/elkjs) | IntelliJ 0.5.0 | ELK.js 0.10.0 ordnet fokussierte Wertflüsse bis 32 Knoten offline an. Die SVG-Ansicht bleibt für Navigation und Export erhalten. |
 | [SQLite](https://github.com/sqlite/sqlite) | In der CLI integriert | Lokale Speicherung von Knoten, Kanten und Metadaten in `.atlas/index.sqlite`. |
 
 ## 2. Tatsächlich eingesetzte Komponenten
@@ -44,7 +44,7 @@ Die Bestandsaufnahme beruht auf dem [Implementierungsplan](../PLAN.md), dem Quel
 | Welche Berechnung findet statt? | Teilweise | Ausgewählte String-, BigDecimal-, Zahlen- und Datumsoperationen. |
 | Unter welchen Bedingungen gilt eine Regel? | Teilweise | Alternativen und einfache switch-Ausdrücke. Keine vollständige Auswertung aller möglichen Pfadbedingungen. |
 | Welche Datenbankspalte wird beschrieben? | Teilweise | Explizite JPA-Mappings und bestimmte Repository-Aufrufe. Ein Datenbank-Commit lässt sich so nicht bestätigen. |
-| Wie hängen Reader, Processor und Writer zusammen? | Offen | Automatische Verknüpfung der Spring-Batch-Callbacks pro Job und Step. |
+| Wie hängen Reader, Processor und Writer zusammen? | Teilweise umgesetzt | [CodeAtlas 0.6.0](batch-trace.md) ordnet direkte StepBuilder-Ketten zu und importiert konfigurierte JDBC-Belege. |
 | Wie entstehen generierte Zuweisungen? | Offen | Eigene Modelle für MapStruct und Lombok fehlen. |
 | Wie gelangt ein Host-Feld in das Java-Modell? | Offen | Allgemeine Erkennung von Copybooks, Feldpositionen und Host-Kodierungen fehlt. |
 | Wohin schreibt SQL außerhalb von JPA? | Offen | Durchgängige SQL- und JDBC-Analyse fehlt. |

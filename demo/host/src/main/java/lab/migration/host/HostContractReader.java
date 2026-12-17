@@ -15,6 +15,12 @@ public class HostContractReader implements ItemStreamReader<HostLine> {
 
     public HostContractReader(ItemStreamReader<HostRecord> lines) { records.setDelegate(lines); }
 
+    public interface DecodeObserver {
+        void decoded(java.util.List<HostRecord> records, HostLine item);
+    }
+    private DecodeObserver observer;
+    public void observe(DecodeObserver value) { observer=value; }
+
     public HostLine read() throws Exception {
         HostRecord first = records.read();
         if (first == null) return null;
@@ -22,7 +28,9 @@ public class HostContractReader implements ItemStreamReader<HostLine> {
         contract.add(first);
         for (var next = records.peek(); next != null && !HostLayout.START.equals(next.type()); next = records.peek())
             contract.add(records.read());
-        return new HostLine(first.line(), decoder.decode(contract));
+        HostLine item = new HostLine(first.line(), decoder.decode(contract));
+        if (observer != null) observer.decoded(java.util.List.copyOf(contract), item);
+        return item;
     }
     public void open(ExecutionContext context) { records.open(context); }
     public void update(ExecutionContext context) { records.update(context); }

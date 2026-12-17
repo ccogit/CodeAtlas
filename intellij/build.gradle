@@ -1,6 +1,6 @@
 // Offline build using the Java and JCEF plugins and the Kotlin compiler bundled in IDEA 2026.3.
 plugins { id 'base' }
-version = '0.4.0'
+version = '0.7.0'
 def home = providers.gradleProperty('ideaHome').orElse(providers.environmentVariable('IDEA_HOME'))
 def ide = file(home.getOrElse('missing-idea-home'))
 def compiler = fileTree(new File(ide,'plugins/Kotlin/kotlinc/lib')) { include '*.jar' }
@@ -34,7 +34,7 @@ tasks.register('pluginJar', Jar) {
     dependsOn 'compilePlugin'
     from classesDir
     from 'src/main/resources'
-    from '../viewer.html', '../conversions.txt'
+    from '../migration-ui.js', '../migration-data.js', '../migration-export.js', '../migration.css', '../viewer.html', '../conversions.txt'
 }
 tasks.register('buildPlugin', Zip) {
     dependsOn 'pluginJar'

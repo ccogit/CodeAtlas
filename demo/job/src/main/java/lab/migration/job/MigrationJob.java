@@ -16,21 +16,27 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class MigrationJob {
     @Bean
     @StepScope
-    HostContractReader hostReader(@Value("#{jobParameters['input']}") String input) {
-        return new HostReaderFactory().create(input);
+    HostContractReader hostReader(@Value("#{jobParameters['input']}") String input,
+            org.springframework.beans.factory.ObjectProvider<HostContractReader.DecodeObserver> observer) {
+        var reader=new HostReaderFactory().create(input);
+        observer.ifAvailable(reader::observe);
+        return reader;
     }
 
     @Bean
     Step importPolicies(JobRepository repo, PlatformTransactionManager tx,
+                        org.springframework.beans.factory.ObjectProvider<codeatlas.batch.CommitTrace<HostLine,MappedPolicy>> trace,
                         HostContractReader reader, ContractProcessor processor,
                         PolicyWriter writer, SkipAudit skipAudit,
                         @Value("${demo.chunk:2}") int chunk) {
-        return new StepBuilder("importPolicies", repo)
+        var step = new StepBuilder("importPolicies", repo)
                 .<HostLine, MappedPolicy>chunk(chunk, tx)
                 .reader(reader).processor(processor).writer(writer)
                 .faultTolerant().retry(TemporaryHostFailure.class).retryLimit(3)
                 .skip(BadRecord.class).skipLimit(100)
-                .listener(skipAudit).build();
+                .listener(skipAudit);
+        trace.ifAvailable(observer -> step.listener((Object)observer));
+        return step.build();
     }
 
     @Bean

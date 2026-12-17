@@ -4,6 +4,10 @@
 
 CodeAtlas liest Java-Quellcode mit der Compiler-API des JDK. Du kannst Module, Klassen, Methoden und einzelne Feldzugriffe untersuchen. Die Berichte funktionieren als lokale HTML-Dateien ohne Server, Cloud, KI oder CDN.
 
+## Migrationsspezifikation in IntelliJ
+
+[Plugin 0.7.0](intellij/dist/CodeAtlas-0.7.0.zip) installieren und im CodeAtlas-Toolfenster **Migration** wählen. Die [Anleitung](docs/migrationsspezifikation.md) führt vom Objektaufbau über Lesezugriffe und Feldzuordnungen bis zu fachlichen Entscheidungen und Abnahmetests. Die Ergebnisse lassen sich als Excel-Arbeitsmappe und Markdown exportieren.
+
 ## Beispiel – Vertragsmigration mit Spring Batch
 
 Die [ausführbare Demo](demo/README.md) verarbeitet synthetische Host-Verträge in zehn Maven-Modulen. Starte mit [16 Analyseaufgaben](demo/AUFGABEN.md) oder der [Feldmatrix](demo/lineage.csv). Host-Satz und Zielmodell sind in fachliche Objekte gegliedert, darunter Vertrag, Vorgang, Risiko, Beitrag, Deckung und Selbstbeteiligung. Ein Vertrag kann mehrere Risiken mit je mehreren Deckungen haben. Der Vergleich prüft alle 20 Zielattribute gegen eine vorab definierte Menge an Host-Feldern. Eingabeformat und Persistenz werden zusätzlich getestet.
