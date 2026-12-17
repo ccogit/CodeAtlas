@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import webbrowser
 from collections import defaultdict, deque
 
 HOME = Path(__file__).resolve().parent
@@ -195,7 +196,8 @@ def main():
         p.add_argument('--index',default='.atlas')
         p.add_argument('--json',action='store_true')
         if action!='validate':
-            p.add_argument('--out',default=action+'.html')
+            p.add_argument('--out')
+            p.add_argument('--open',action='store_true',help='Ergebnis direkt im Browser öffnen')
             p.add_argument('--archify',action='store_true')
         if action=='trace':
             p.add_argument('--field',required=True)
@@ -207,6 +209,8 @@ def main():
     a = parser.parse_args()
     if a.cmd=='scan':
         return scan(a)
+    if a.cmd!='validate' and a.out is None:
+        a.out=str(Path(a.index)/(a.cmd+'.html')) if a.open else a.cmd+'.html'
     g=load(a.index)
     if a.cmd=='validate':
         if g!=json.loads((Path(a.index)/'graph.json').read_text(encoding='utf-8')):
@@ -226,6 +230,8 @@ def main():
         html=(HOME/'viewer.html').read_text(encoding='utf-8')
         write(a.out,html.replace('/*GRAPH*/',encode(g).replace('<',r'\u003c')))
     print(a.out)
+    if a.open:
+        webbrowser.open(Path(a.out).resolve().as_uri())
 
 
 if __name__=='__main__':

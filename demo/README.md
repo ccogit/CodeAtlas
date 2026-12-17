@@ -53,7 +53,7 @@ Ein Zielattribut entsteht nicht immer aus dem gleichnamigen Segment. `Vorgang.re
 
 ## In IntelliJ ausprobieren
 
-1. [CodeAtlas 0.3.0](../intellij/README.md) installieren. Die ältere Version 0.2 erkennt u. a. Dezimaloperationen und ausgewählte switch-Ausdrücke noch nicht.
+1. [CodeAtlas 0.4.0](../intellij/README.md) installieren. Die ältere Version 0.2 erkennt u. a. Dezimaloperationen und ausgewählte switch-Ausdrücke noch nicht.
 2. **Diese** [pom.xml](pom.xml) als Maven-Projekt öffnen, JDK 21 auswählen und alle zehn Module importieren. Für den ersten Build werden die Abhängigkeiten über Maven geladen.
 3. Im Terminal im Verzeichnis `demo` mit `mvn clean verify` bauen. MapStruct erzeugt die Implementierung für das Ereignis. Die Konsole zeigt beim absichtlichen Neustarttest einen Fehler mit `RESTART_DEMO`. Maßgeblich sind die abschließenden Testergebnisse.
 4. In `Beitrag.java` den Cursor auf die **Deklaration** von `annualPremium` setzen. Rechtsklick → **CodeAtlas → Trace Attribute → Herkunft**. Bei mehreren Pfaden die Schreibstelle in `setAnnualPremium` wählen. Einer der Pfade führt über `installment` zu `premiumCents`, der zweite über `paymentsPerYear` zu `frequencyCode`.

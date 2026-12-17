@@ -1,6 +1,6 @@
 # CodeAtlas
 
-**Lokaler Java-Explorer für Architektur und Attributflüsse · 0.3**
+**Lokaler Java-Explorer für Architektur und Attributflüsse · 0.4**
 
 CodeAtlas liest Java-Quellcode mit der Compiler-API des JDK. Du kannst Module, Klassen, Methoden und einzelne Feldzugriffe untersuchen. Die Berichte funktionieren als lokale HTML-Dateien ohne Server, Cloud, KI oder CDN.
 
@@ -10,7 +10,7 @@ Die [ausführbare Demo](demo/README.md) verarbeitet synthetische Host-Verträge 
 
 ## IntelliJ IDEA
 
-Das [native Plugin](intellij/README.md) ergänzt die CLI. Es nutzt die Java-Indizes von IntelliJ und benötigt weder Python noch einen CLI-Scan. Im Editor ein Java-Feld auswählen und im Kontextmenü **CodeAtlas → Trace Attribute** anklicken. Ein Klick auf einen Knoten öffnet die Quellstelle.
+Das [native Plugin](intellij/README.md) ergänzt die CLI. Es nutzt die Java-Indizes von IntelliJ und benötigt weder Python noch einen CLI-Scan. Im Editor ein Java-Feld auswählen und im Kontextmenü **CodeAtlas → Trace Attribute** anklicken. Der Graph erscheint direkt im Toolfenster oder auf Knopfdruck im Browser. Ein Klick auf einen Knoten im Toolfenster öffnet die Quellstelle.
 
 ## CLI in zwei Minuten ausprobieren
 
@@ -53,6 +53,7 @@ python3 codeatlas trace --index .atlas --field 'modul:org.example.Customer#email
 - `validate` prüft IDs, Kanten und Übereinstimmung der beiden Dateien. Auch bei gültigem Index die Compiler- und Analysehinweise lesen. Bei unvollständiger Typauflösung können Pfade fehlen.
 - `report --view` unterstützt `architecture`, `class`, `method` und `flow`. Wechsel zwischen diesen Sichten ist im vollständigen Bericht möglich. Zyklische Gruppen stehen unter **Hinweise**.
 - `trace --field` akzeptiert auch eindeutige Kurzformen. Bei Mehrdeutigkeit zeigt die CLI Alternativen an. Richtungen sind `upstream`, `downstream` und `both`. Die Suche startet an allen modellierten Wertstellen des Feldes. Für einen einzelnen Zugriff im Browser die konkrete Stelle auswählen.
+- `trace --open` und `report --open` öffnen das Ergebnis direkt im Standardbrowser. Ohne `--out` liegt die Seite dann im Indexverzeichnis.
 - `--depth 80` und `--limit 2000` begrenzen die Suche je Richtung. Der Viewer zeigt bis zu 180 Knoten gleichzeitig. Bei großen Projekten zuerst über die CLI eingrenzen. Der Index und die volle HTML-Ansicht werden derzeit vollständig in den Speicher geladen.
 - Eine Ausgabedatei mit Endung `.json` enthält den nativen Graphen. Ein Trace enthält die ausgewählten Knoten und Kanten sowie projektweite Diagnosen. Exportdateien können interne Bezeichner, Dateipfade und Mappings enthalten. Vor einer Weitergabe prüfen.
 
