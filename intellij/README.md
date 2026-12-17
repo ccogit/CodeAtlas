@@ -2,7 +2,7 @@
 
 Das Plugin liest den Projektindex und die Java-PSI von IntelliJ. Es verwendet den SVG-Viewer der CLI. Es führt weder den analysierten Code noch den Build des geöffneten Projekts aus. Die Analyse arbeitet lokal ohne Python, KI und externen Dienst.
 
-Der [Spring-Batch-Demofall](../demo/README.md) enthält 15 Aufgaben zur Vertragsmigration. Für die erste Suche im Editor bei `Policy.annualPremium` starten. Version 0.3.0 berücksichtigt ausgewählte Dezimal-, Datums- und Zahlenoperationen aus [conversions.txt](../conversions.txt) sowie den Schlüssel und mögliche Ergebnisse einfacher switch-Ausdrücke.
+Der [Spring-Batch-Demofall](../demo/README.md) enthält 15 Aufgaben zur Vertragsmigration. Für die erste Suche im Editor bei `Beitrag.annualPremium` starten. Version 0.3.0 berücksichtigt ausgewählte Dezimal-, Datums- und Zahlenoperationen aus [conversions.txt](../conversions.txt) sowie den Schlüssel und mögliche Ergebnisse einfacher switch-Ausdrücke.
 
 ## Installation
 

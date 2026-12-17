@@ -6,7 +6,7 @@ CodeAtlas liest Java-Quellcode mit der Compiler-API des JDK. Du kannst Module, K
 
 ## Beispiel – Vertragsmigration mit Spring Batch
 
-Die [ausführbare Demo](demo/README.md) verarbeitet synthetische Host-Verträge in zehn Maven-Modulen. Starte mit [15 Analyseaufgaben](demo/AUFGABEN.md) oder der [Feldmatrix](demo/lineage.csv). Der Vergleich prüft alle 18 Zielattribute gegen eine vorab definierte Menge an Host-Feldern. Eingabeformat und Persistenz werden zusätzlich getestet.
+Die [ausführbare Demo](demo/README.md) verarbeitet synthetische Host-Verträge in zehn Maven-Modulen. Starte mit [15 Analyseaufgaben](demo/AUFGABEN.md) oder der [Feldmatrix](demo/lineage.csv). Host-Satz und Zielmodell sind in fachliche Objekte gegliedert, darunter Vertrag, Vorgang, Risiko, Beitrag, Deckung und Selbstbeteiligung. Der Vergleich prüft alle 18 Zielattribute gegen eine vorab definierte Menge an Host-Feldern. Eingabeformat und Persistenz werden zusätzlich getestet.
 
 ## IntelliJ IDEA
 

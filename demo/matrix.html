@@ -26,6 +26,7 @@ code{font:500 15px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .path div:nth-child(2){border-color:#b77713;background:#fff7e7}
 .path div:last-child{border-color:#138469;background:#ebf8f2}
 .path code{display:block;margin:10px 0;font-weight:bold}
+#items .object{margin:16px 12px 4px;color:#597084}
 h3{font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
 .links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
 a{color:#205ca3;text-decoration:none;padding:7px 10px;border:1px solid #cfdeec;border-radius:8px;font-size:13px}a:hover{text-decoration:underline}
@@ -36,7 +37,7 @@ footer{padding-top:12px;color:#506376;font-size:13px}
 </style>
 <header><b>CodeAtlas</b><span> / Versicherungsverträge</span><em>Testvertrag 004711</em></header>
 <main>
-<h1>Vom Host-Feld zum Zielvertrag</h1>
+<h1>Vom Host-Segment zum Zielobjekt</h1>
 <p id="summary"></p>
 <div class="grid"><aside><input id="filter" type="search" aria-label="Feld suchen" placeholder="Host-Feld oder Ziel suchen"><div id="items"></div></aside>
 <article id="detail" aria-live="polite"></article></div>
@@ -44,15 +45,17 @@ footer{padding-top:12px;color:#506376;font-size:13px}
 <script>
 const rows=/*DATA*/;
 const $=id=>document.getElementById(id);
-let selected=rows.find(r=>r.target===location.hash.slice(1))||rows.find(r=>r.target==='annualPremium');
+let selected=rows.find(r=>r.target===location.hash.slice(1))||rows.find(r=>r.target==='Beitrag.annualPremium');
 function add(parent,tag,text='',cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;
 }
 $('summary').textContent=rows.filter(r=>r.match).length+' von '+rows.length+' Zielfeldern haben im CLI-Graphen genau die erwarteten Quellfelder. Wähle ein Feld, um Regel und Werte zu prüfen.';
 function list(){
- const q=$('filter').value.toLowerCase();$('items').replaceChildren();
+ const q=$('filter').value.toLowerCase();$('items').replaceChildren();let group='';
  for(const row of rows.filter(r=>[r.target,r.host,r.column,r.components].join(' ').toLowerCase().includes(q))){
-  const b=add($('items'),'button',row.target);
+  const [object,attribute]=row.target.split('.');
+  if(object!==group){group=object;add($('items'),'h3',object,'object')}
+  const b=add($('items'),'button',attribute);
   b.setAttribute('aria-pressed',String(row===selected));
   add(b,'strong',row.match?'✓':'?');add(b,'small',row.host);
   b.onclick=()=>{selected=row;location.hash=row.target;render()};
@@ -61,14 +64,14 @@ function list(){
 }
 function render(){
  list();const r=selected;const area=$('detail');area.replaceChildren();
- add(area,'h2','Policy.'+r.target);
+ add(area,'h2',r.target);
  add(area,'p',r.description);
  const path=add(area,'div','','path');
- for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join(' + ')],['03 · Ziel','policy.'+r.column,r.expected]]){
+ for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join('\n+ ')],['03 · Ziel',r.column,r.expected]]){
   const card=add(path,'div');add(card,'h3',stage);add(card,'code',name);add(card,'code',value);
  }
- if(r.target==='annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
- if(r.target==='reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
+ if(r.target==='Beitrag.annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
+ if(r.target==='Vorgang.reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
  const links=add(area,'div','','links');
  for(const [key,url] of Object.entries(r.links)){
   const a=add(links,'a',key+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
@@ -77,7 +80,7 @@ function render(){
  add(check,'p','Erwartet · '+r.components.split(',').join(', '));
  add(check,'p','Statisch gefunden · '+(r.found.join(', ')||'kein Pfad'));
  const evidence=add(area,'section');add(evidence,'h3','Was wurde überprüft?');
- add(evidence,'p','CodeAtlas verfolgt Schreibstellen des Zielfeldes rückwärts bis zu den gelesenen Komponenten von HostPolicy. Die Zuordnung zum CSV-Layout stammt aus der Referenzmatrix.');
+ add(evidence,'p','CodeAtlas verfolgt Schreibstellen des Zielfeldes rückwärts bis zu den gelesenen Komponenten der Host-Segmente. Verglichen wird immer Objekt und Attribut. Die Zuordnung zum CSV-Layout stammt aus der Referenzmatrix.');
  add(evidence,'p','Der Sollwert stimmt mit dem gespeicherten H2-Testwert und der Mapping-Vorschau überein. Das prüft ein Beispiel und belegt keinen durchgängigen Laufzeitpfad über alle Batch-Schritte.');
 }
 $('filter').oninput=list;

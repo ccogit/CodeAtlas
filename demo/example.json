@@ -1,18 +1,32 @@
 {
-  "contractNo": " 00-4711 ",
-  "customerNo": "00008",
-  "lineCode": "01",
-  "tariffCode": " k1 ",
-  "startYmd": "20200101",
-  "endYmd": "99991231",
-  "stateCode": "A",
-  "premiumCents": "000012345",
-  "frequencyCode": "M",
-  "currencyCode": "eur",
-  "sumCents": "5000000",
-  "excessCents": "15000",
-  "postal": "01234",
-  "countryCode": "D",
-  "agentNo": "000007",
-  "revisionNo": "0003"
+  "vertrag": {
+    "contractNo": " 00-4711 ",
+    "lineCode": "01",
+    "tariffCode": " k1 ",
+    "startYmd": "20200101",
+    "endYmd": "99991231",
+    "stateCode": "A"
+  },
+  "vorgang": {
+    "revisionNo": "0003"
+  },
+  "partner": {
+    "customerNo": "00008",
+    "agentNo": "000007"
+  },
+  "risiko": {
+    "postal": "01234",
+    "countryCode": "D"
+  },
+  "beitrag": {
+    "premiumCents": "000012345",
+    "frequencyCode": "M",
+    "currencyCode": "eur"
+  },
+  "deckung": {
+    "sumCents": "5000000"
+  },
+  "selbstbeteiligung": {
+    "excessCents": "15000"
+  }
 }

@@ -3,6 +3,7 @@ package lab.migration.app;
 import org.junit.jupiter.api.*;
 import lab.migration.domain.*;
 import lab.migration.host.*;
+import java.util.*;
 
 class HostDecoderTest {
     @Test
@@ -12,10 +13,17 @@ class HostDecoderTest {
     @Test
     void allPositionsAreUnique() throws Exception {
         var input = new HostDecoder().decode(HostLayout.HEADER);
-        String[] names = HostLayout.HEADER.split(";");
-        var fields = HostPolicy.class.getRecordComponents();
-        Assertions.assertEquals(names.length, fields.length);
-        for (int i = 0; i < fields.length; i++)
-            Assertions.assertEquals(names[i], fields[i].getAccessor().invoke(input));
+        var actual = new ArrayList<String>();
+        for (var segment : HostPolicy.class.getRecordComponents()) {
+            var values = segment.getAccessor().invoke(input);
+            for (var field : segment.getType().getRecordComponents()) {
+                String column = (String) field.getAccessor().invoke(values);
+                Assertions.assertTrue(column.startsWith(segment.getName().toUpperCase(Locale.ROOT) + "."),
+                        column + " in " + segment.getName());
+                actual.add(column);
+            }
+        }
+        Assertions.assertEquals(List.of(HostLayout.HEADER.split(";")), actual);
+        Assertions.assertEquals(HostLayout.WIDTH, actual.size());
     }
 }

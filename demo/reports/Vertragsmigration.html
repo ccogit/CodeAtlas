@@ -26,6 +26,7 @@ code{font:500 15px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .path div:nth-child(2){border-color:#b77713;background:#fff7e7}
 .path div:last-child{border-color:#138469;background:#ebf8f2}
 .path code{display:block;margin:10px 0;font-weight:bold}
+#items .object{margin:16px 12px 4px;color:#597084}
 h3{font-size:12px;letter-spacing:1.2px;text-transform:uppercase}
 .links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 24px}
 a{color:#205ca3;text-decoration:none;padding:7px 10px;border:1px solid #cfdeec;border-radius:8px;font-size:13px}a:hover{text-decoration:underline}
@@ -36,7 +37,7 @@ footer{padding-top:12px;color:#506376;font-size:13px}
 </style>
 <header><b>CodeAtlas</b><span> / Versicherungsverträge</span><em>Testvertrag 004711</em></header>
 <main>
-<h1>Vom Host-Feld zum Zielvertrag</h1>
+<h1>Vom Host-Segment zum Zielobjekt</h1>
 <p id="summary"></p>
 <div class="grid"><aside><input id="filter" type="search" aria-label="Feld suchen" placeholder="Host-Feld oder Ziel suchen"><div id="items"></div></aside>
 <article id="detail" aria-live="polite"></article></div>
@@ -44,384 +45,386 @@ footer{padding-top:12px;color:#506376;font-size:13px}
 <script>
 const rows=[
   {
-    "host": "VTR_NR",
-    "components": "contractNo",
-    "target": "policyNumber",
-    "column": "policy_number",
+    "host": "VERTRAG.VTR_NR",
+    "components": "HostVertrag.contractNo",
+    "target": "Vertrag.policyNumber",
+    "column": "vertrag.policy_number",
     "rule": "PolicyNumberRule",
     "expected": "004711",
     "description": "Leerzeichen und Bindestriche entfernen, Großschreibung. Führende Nullen erhalten.",
     "input": " 00-4711 ",
     "found": [
-      "contractNo"
+      "HostVertrag.contractNo"
     ],
     "match": true,
     "links": {
-      "VTR_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L10",
+      "VERTRAG.VTR_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L11",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PolicyNumberRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L17",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L11"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L28",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L11"
     }
   },
   {
-    "host": "KD_NR",
-    "components": "customerNo",
-    "target": "holderId",
-    "column": "holder_id",
-    "rule": "HolderIdRule",
-    "expected": "PH-00008",
-    "description": "Randzeichen entfernen und PH- voranstellen.",
-    "input": "00008",
-    "found": [
-      "customerNo"
-    ],
-    "match": true,
-    "links": {
-      "KD_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L11",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/HolderIdRule.java#L7",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L18",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L14"
-    }
-  },
-  {
-    "host": "SPARTE",
-    "components": "lineCode",
-    "target": "product",
-    "column": "product",
+    "host": "VERTRAG.SPARTE",
+    "components": "HostVertrag.lineCode",
+    "target": "Vertrag.product",
+    "column": "vertrag.product",
     "rule": "ProductRule",
     "expected": "MOTOR",
     "description": "01 → MOTOR, 02 → HOME, 03 → LIABILITY.",
     "input": "01",
     "found": [
-      "lineCode"
+      "HostVertrag.lineCode"
     ],
     "match": true,
     "links": {
-      "SPARTE": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L12",
+      "VERTRAG.SPARTE": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L12",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/ProductRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L19",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L17"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L29",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L14"
     }
   },
   {
-    "host": "SPARTE + TARIF",
-    "components": "lineCode,tariffCode",
-    "target": "plan",
-    "column": "plan",
+    "host": "VERTRAG.SPARTE + VERTRAG.TARIF",
+    "components": "HostVertrag.lineCode,HostVertrag.tariffCode",
+    "target": "Vertrag.plan",
+    "column": "vertrag.plan",
     "rule": "PlanRule",
     "expected": "MOTOR-K1",
     "description": "Produkt und normalisierter Tarif gemeinsam als Schlüssel.",
     "input": "01 |  k1 ",
     "found": [
-      "lineCode",
-      "tariffCode"
+      "HostVertrag.lineCode",
+      "HostVertrag.tariffCode"
     ],
     "match": true,
     "links": {
-      "SPARTE": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L12",
-      "TARIF": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L13",
+      "VERTRAG.SPARTE": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L12",
+      "VERTRAG.TARIF": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L13",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PlanRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L20",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L20"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L30",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L17"
     }
   },
   {
-    "host": "BEGINN",
-    "components": "startYmd",
-    "target": "effectiveDate",
-    "column": "effective_date",
+    "host": "VERTRAG.BEGINN",
+    "components": "HostVertrag.startYmd",
+    "target": "Vertrag.effectiveDate",
+    "column": "vertrag.effective_date",
     "rule": "EffectiveDateRule",
     "expected": "2020-01-01",
     "description": "Striktes Datum YYYYMMDD.",
     "input": "20200101",
     "found": [
-      "startYmd"
+      "HostVertrag.startYmd"
     ],
     "match": true,
     "links": {
-      "BEGINN": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L14",
+      "VERTRAG.BEGINN": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L14",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/EffectiveDateRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L21",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L23"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L31",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L20"
     }
   },
   {
-    "host": "ABLAUF",
-    "components": "endYmd",
-    "target": "expiryDate",
-    "column": "expiry_date",
+    "host": "VERTRAG.ABLAUF",
+    "components": "HostVertrag.endYmd",
+    "target": "Vertrag.expiryDate",
+    "column": "vertrag.expiry_date",
     "rule": "ExpiryDateRule",
     "expected": "null",
     "description": "99991231 oder 00000000 → null, sonst striktes Datum.",
     "input": "99991231",
     "found": [
-      "endYmd"
+      "HostVertrag.endYmd"
     ],
     "match": true,
     "links": {
-      "ABLAUF": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L15",
+      "VERTRAG.ABLAUF": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L15",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/ExpiryDateRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L22",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L26"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L32",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L23"
     }
   },
   {
-    "host": "STATUS",
-    "components": "stateCode",
-    "target": "status",
-    "column": "status",
+    "host": "VERTRAG.STATUS",
+    "components": "HostVertrag.stateCode",
+    "target": "Vertrag.status",
+    "column": "vertrag.status",
     "rule": "StatusRule",
     "expected": "ACTIVE",
     "description": "A → ACTIVE, S → CANCELLED, R → PAUSED.",
     "input": "A",
     "found": [
-      "stateCode"
+      "HostVertrag.stateCode"
     ],
     "match": true,
     "links": {
-      "STATUS": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L16",
+      "VERTRAG.STATUS": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L16",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/StatusRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L23",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L29"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L33",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vertrag.java#L26"
     }
   },
   {
-    "host": "BEITR_CT",
-    "components": "premiumCents",
-    "target": "installment",
-    "column": "installment",
-    "rule": "InstallmentRule",
-    "expected": "123.45",
-    "description": "Ganzzahl in Cent, Dezimalpunkt um zwei Stellen nach links.",
-    "input": "000012345",
-    "found": [
-      "premiumCents"
-    ],
-    "match": true,
-    "links": {
-      "BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L17",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/InstallmentRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L24",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L32"
-    }
-  },
-  {
-    "host": "ZAHL_W",
-    "components": "frequencyCode",
-    "target": "paymentsPerYear",
-    "column": "payments_per_year",
-    "rule": "PaymentsPerYearRule",
-    "expected": "12",
-    "description": "M → 12, V → 4, H → 2, J → 1.",
-    "input": "M",
-    "found": [
-      "frequencyCode"
-    ],
-    "match": true,
-    "links": {
-      "ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L18",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PaymentsPerYearRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L25",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L35"
-    }
-  },
-  {
-    "host": "WAEHR",
-    "components": "currencyCode",
-    "target": "currency",
-    "column": "currency",
-    "rule": "CurrencyRule",
-    "expected": "EUR",
-    "description": "Leer → EUR, sonst Großschreibung. Keine Umrechnung.",
-    "input": "eur",
-    "found": [
-      "currencyCode"
-    ],
-    "match": true,
-    "links": {
-      "WAEHR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L19",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/CurrencyRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L26",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L38"
-    }
-  },
-  {
-    "host": "VSUM_CT",
-    "components": "sumCents",
-    "target": "insuredSum",
-    "column": "insured_sum",
-    "rule": "InsuredSumRule",
-    "expected": "50000.00",
-    "description": "Deckungssumme in Cent → Dezimalbetrag.",
-    "input": "5000000",
-    "found": [
-      "sumCents"
-    ],
-    "match": true,
-    "links": {
-      "VSUM_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L20",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/InsuredSumRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L27",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L41"
-    }
-  },
-  {
-    "host": "SELB_CT",
-    "components": "excessCents",
-    "target": "deductible",
-    "column": "deductible",
-    "rule": "DeductibleRule",
-    "expected": "150.00",
-    "description": "Leer → 0.00, sonst Cent → Dezimalbetrag.",
-    "input": "15000",
-    "found": [
-      "excessCents"
-    ],
-    "match": true,
-    "links": {
-      "SELB_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L21",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/DeductibleRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L28",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L44"
-    }
-  },
-  {
-    "host": "PLZ",
-    "components": "postal",
-    "target": "postalCode",
-    "column": "postal_code",
-    "rule": "PostalCodeRule",
-    "expected": "01234",
-    "description": "Fünf Ziffern als Text inklusive führender Null.",
-    "input": "01234",
-    "found": [
-      "postal"
-    ],
-    "match": true,
-    "links": {
-      "PLZ": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L22",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PostalCodeRule.java#L7",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L29",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L47"
-    }
-  },
-  {
-    "host": "LAND",
-    "components": "countryCode",
-    "target": "country",
-    "column": "country",
-    "rule": "CountryRule",
-    "expected": "DE",
-    "description": "D → DE, A → AT, CH → CH.",
-    "input": "D",
-    "found": [
-      "countryCode"
-    ],
-    "match": true,
-    "links": {
-      "LAND": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L23",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/CountryRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L30",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L50"
-    }
-  },
-  {
-    "host": "VERMIT",
-    "components": "agentNo",
-    "target": "brokerId",
-    "column": "broker_id",
-    "rule": "BrokerIdRule",
-    "expected": "AG-000007",
-    "description": "000000 oder leer → null, sonst AG- voranstellen.",
-    "input": "000007",
-    "found": [
-      "agentNo"
-    ],
-    "match": true,
-    "links": {
-      "VERMIT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L24",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/BrokerIdRule.java#L7",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L31",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L53"
-    }
-  },
-  {
-    "host": "AEND_NR",
-    "components": "revisionNo",
-    "target": "revision",
-    "column": "revision",
+    "host": "VORGANG.AEND_NR",
+    "components": "HostVorgang.revisionNo",
+    "target": "Vorgang.revision",
+    "column": "vorgang.revision",
     "rule": "RevisionRule",
     "expected": "3",
     "description": "Dezimale Versionsnummer ohne führende Nullen.",
     "input": "0003",
     "found": [
-      "revisionNo"
+      "HostVorgang.revisionNo"
     ],
     "match": true,
     "links": {
-      "AEND_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L25",
+      "VORGANG.AEND_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L18",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/RevisionRule.java#L7",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L32",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L56"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L77",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vorgang.java#L14"
     }
   },
   {
-    "host": "BEITR_CT + ZAHL_W",
-    "components": "premiumCents,frequencyCode",
-    "target": "annualPremium",
-    "column": "annual_premium",
-    "rule": "AnnualPremiumRule",
-    "expected": "1481.40",
-    "description": "Ratenbetrag × Zahlungen pro Jahr, ohne Rundungsverlust.",
-    "input": "000012345 | M",
-    "found": [
-      "frequencyCode",
-      "premiumCents"
-    ],
-    "match": true,
-    "links": {
-      "BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L17",
-      "ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L18",
-      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/AnnualPremiumRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L33",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L59"
-    }
-  },
-  {
-    "host": "STATUS + BEITR_CT + ZAHL_W",
-    "components": "stateCode,premiumCents,frequencyCode",
-    "target": "reviewRequired",
-    "column": "review_required",
+    "host": "VERTRAG.STATUS + BEITRAG.BEITR_CT + BEITRAG.ZAHL_W",
+    "components": "HostVertrag.stateCode,HostBeitrag.premiumCents,HostBeitrag.frequencyCode",
+    "target": "Vorgang.reviewRequired",
+    "column": "vorgang.review_required",
     "rule": "ReviewRequiredRule",
     "expected": "false",
     "description": "Aktiv und Jahresbeitrag ab 2500.00 in Vertragswährung.",
     "input": "A | 000012345 | M",
     "found": [
-      "frequencyCode",
-      "premiumCents",
-      "stateCode"
+      "HostBeitrag.frequencyCode",
+      "HostBeitrag.premiumCents",
+      "HostVertrag.stateCode"
     ],
     "match": true,
     "links": {
-      "STATUS": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L16",
-      "BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L17",
-      "ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L18",
+      "VERTRAG.STATUS": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L16",
+      "BEITRAG.BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L26",
+      "BEITRAG.ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L27",
       "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/ReviewRequiredRule.java#L8",
-      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L34",
-      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Policy.java#L62"
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L78",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Vorgang.java#L17"
+    }
+  },
+  {
+    "host": "PARTNER.KD_NR",
+    "components": "HostPartner.customerNo",
+    "target": "Partner.holderId",
+    "column": "partner.holder_id",
+    "rule": "HolderIdRule",
+    "expected": "PH-00008",
+    "description": "Randzeichen entfernen und PH- voranstellen.",
+    "input": "00008",
+    "found": [
+      "HostPartner.customerNo"
+    ],
+    "match": true,
+    "links": {
+      "PARTNER.KD_NR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L20",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/HolderIdRule.java#L7",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L39",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Partner.java#L14"
+    }
+  },
+  {
+    "host": "PARTNER.VERMIT",
+    "components": "HostPartner.agentNo",
+    "target": "Partner.brokerId",
+    "column": "partner.broker_id",
+    "rule": "BrokerIdRule",
+    "expected": "AG-000007",
+    "description": "000000 oder leer → null, sonst AG- voranstellen.",
+    "input": "000007",
+    "found": [
+      "HostPartner.agentNo"
+    ],
+    "match": true,
+    "links": {
+      "PARTNER.VERMIT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L21",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/BrokerIdRule.java#L7",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L40",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Partner.java#L17"
+    }
+  },
+  {
+    "host": "RISIKO.PLZ",
+    "components": "HostRisiko.postal",
+    "target": "Risiko.postalCode",
+    "column": "risiko.postal_code",
+    "rule": "PostalCodeRule",
+    "expected": "01234",
+    "description": "Fünf Ziffern als Text inklusive führender Null.",
+    "input": "01234",
+    "found": [
+      "HostRisiko.postal"
+    ],
+    "match": true,
+    "links": {
+      "RISIKO.PLZ": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L23",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PostalCodeRule.java#L7",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L46",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Risiko.java#L14"
+    }
+  },
+  {
+    "host": "RISIKO.LAND",
+    "components": "HostRisiko.countryCode",
+    "target": "Risiko.country",
+    "column": "risiko.country",
+    "rule": "CountryRule",
+    "expected": "DE",
+    "description": "D → DE, A → AT, CH → CH.",
+    "input": "D",
+    "found": [
+      "HostRisiko.countryCode"
+    ],
+    "match": true,
+    "links": {
+      "RISIKO.LAND": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L24",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/CountryRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L47",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Risiko.java#L17"
+    }
+  },
+  {
+    "host": "BEITRAG.BEITR_CT",
+    "components": "HostBeitrag.premiumCents",
+    "target": "Beitrag.installment",
+    "column": "beitrag.installment",
+    "rule": "InstallmentRule",
+    "expected": "123.45",
+    "description": "Ganzzahl in Cent, Dezimalpunkt um zwei Stellen nach links.",
+    "input": "000012345",
+    "found": [
+      "HostBeitrag.premiumCents"
+    ],
+    "match": true,
+    "links": {
+      "BEITRAG.BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L26",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/InstallmentRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L67",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Beitrag.java#L15"
+    }
+  },
+  {
+    "host": "BEITRAG.ZAHL_W",
+    "components": "HostBeitrag.frequencyCode",
+    "target": "Beitrag.paymentsPerYear",
+    "column": "beitrag.payments_per_year",
+    "rule": "PaymentsPerYearRule",
+    "expected": "12",
+    "description": "M → 12, V → 4, H → 2, J → 1.",
+    "input": "M",
+    "found": [
+      "HostBeitrag.frequencyCode"
+    ],
+    "match": true,
+    "links": {
+      "BEITRAG.ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L27",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/PaymentsPerYearRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L68",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Beitrag.java#L18"
+    }
+  },
+  {
+    "host": "BEITRAG.WAEHR",
+    "components": "HostBeitrag.currencyCode",
+    "target": "Beitrag.currency",
+    "column": "beitrag.currency",
+    "rule": "CurrencyRule",
+    "expected": "EUR",
+    "description": "Leer → EUR, sonst Großschreibung. Keine Umrechnung.",
+    "input": "eur",
+    "found": [
+      "HostBeitrag.currencyCode"
+    ],
+    "match": true,
+    "links": {
+      "BEITRAG.WAEHR": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L28",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/CurrencyRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L69",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Beitrag.java#L21"
+    }
+  },
+  {
+    "host": "BEITRAG.BEITR_CT + BEITRAG.ZAHL_W",
+    "components": "HostBeitrag.premiumCents,HostBeitrag.frequencyCode",
+    "target": "Beitrag.annualPremium",
+    "column": "beitrag.annual_premium",
+    "rule": "AnnualPremiumRule",
+    "expected": "1481.40",
+    "description": "Ratenbetrag × Zahlungen pro Jahr, ohne Rundungsverlust.",
+    "input": "000012345 | M",
+    "found": [
+      "HostBeitrag.frequencyCode",
+      "HostBeitrag.premiumCents"
+    ],
+    "match": true,
+    "links": {
+      "BEITRAG.BEITR_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L26",
+      "BEITRAG.ZAHL_W": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L27",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/AnnualPremiumRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L70",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Beitrag.java#L24"
+    }
+  },
+  {
+    "host": "DECKUNG.VSUM_CT",
+    "components": "HostDeckung.sumCents",
+    "target": "Deckung.insuredSum",
+    "column": "deckung.insured_sum",
+    "rule": "InsuredSumRule",
+    "expected": "50000.00",
+    "description": "Deckungssumme in Cent → Dezimalbetrag.",
+    "input": "5000000",
+    "found": [
+      "HostDeckung.sumCents"
+    ],
+    "match": true,
+    "links": {
+      "DECKUNG.VSUM_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L30",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/InsuredSumRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L54",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Deckung.java#L15"
+    }
+  },
+  {
+    "host": "SELBSTBETEILIGUNG.SELB_CT",
+    "components": "HostSelbstbeteiligung.excessCents",
+    "target": "Selbstbeteiligung.deductible",
+    "column": "selbstbeteiligung.deductible",
+    "rule": "DeductibleRule",
+    "expected": "150.00",
+    "description": "Leer → 0.00, sonst Cent → Dezimalbetrag.",
+    "input": "15000",
+    "found": [
+      "HostSelbstbeteiligung.excessCents"
+    ],
+    "match": true,
+    "links": {
+      "SELBSTBETEILIGUNG.SELB_CT": "https://github.com/ccogit/CodeAtlas/blob/main/demo/host/src/main/java/lab/migration/host/HostDecoder.java#L32",
+      "Regel": "https://github.com/ccogit/CodeAtlas/blob/main/demo/rules/src/main/java/lab/migration/rules/DeductibleRule.java#L8",
+      "Zuweisung": "https://github.com/ccogit/CodeAtlas/blob/main/demo/mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java#L61",
+      "Spalte": "https://github.com/ccogit/CodeAtlas/blob/main/demo/storage/src/main/java/lab/migration/storage/Selbstbeteiligung.java#L15"
     }
   }
 ];
 const $=id=>document.getElementById(id);
-let selected=rows.find(r=>r.target===location.hash.slice(1))||rows.find(r=>r.target==='annualPremium');
+let selected=rows.find(r=>r.target===location.hash.slice(1))||rows.find(r=>r.target==='Beitrag.annualPremium');
 function add(parent,tag,text='',cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e;
 }
 $('summary').textContent=rows.filter(r=>r.match).length+' von '+rows.length+' Zielfeldern haben im CLI-Graphen genau die erwarteten Quellfelder. Wähle ein Feld, um Regel und Werte zu prüfen.';
 function list(){
- const q=$('filter').value.toLowerCase();$('items').replaceChildren();
+ const q=$('filter').value.toLowerCase();$('items').replaceChildren();let group='';
  for(const row of rows.filter(r=>[r.target,r.host,r.column,r.components].join(' ').toLowerCase().includes(q))){
-  const b=add($('items'),'button',row.target);
+  const [object,attribute]=row.target.split('.');
+  if(object!==group){group=object;add($('items'),'h3',object,'object')}
+  const b=add($('items'),'button',attribute);
   b.setAttribute('aria-pressed',String(row===selected));
   add(b,'strong',row.match?'✓':'?');add(b,'small',row.host);
   b.onclick=()=>{selected=row;location.hash=row.target;render()};
@@ -430,14 +433,14 @@ function list(){
 }
 function render(){
  list();const r=selected;const area=$('detail');area.replaceChildren();
- add(area,'h2','Policy.'+r.target);
+ add(area,'h2',r.target);
  add(area,'p',r.description);
  const path=add(area,'div','','path');
- for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join(' + ')],['03 · Ziel','policy.'+r.column,r.expected]]){
+ for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join('\n+ ')],['03 · Ziel',r.column,r.expected]]){
   const card=add(path,'div');add(card,'h3',stage);add(card,'code',name);add(card,'code',value);
  }
- if(r.target==='annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
- if(r.target==='reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
+ if(r.target==='Beitrag.annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
+ if(r.target==='Vorgang.reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
  const links=add(area,'div','','links');
  for(const [key,url] of Object.entries(r.links)){
   const a=add(links,'a',key+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
@@ -446,7 +449,7 @@ function render(){
  add(check,'p','Erwartet · '+r.components.split(',').join(', '));
  add(check,'p','Statisch gefunden · '+(r.found.join(', ')||'kein Pfad'));
  const evidence=add(area,'section');add(evidence,'h3','Was wurde überprüft?');
- add(evidence,'p','CodeAtlas verfolgt Schreibstellen des Zielfeldes rückwärts bis zu den gelesenen Komponenten von HostPolicy. Die Zuordnung zum CSV-Layout stammt aus der Referenzmatrix.');
+ add(evidence,'p','CodeAtlas verfolgt Schreibstellen des Zielfeldes rückwärts bis zu den gelesenen Komponenten der Host-Segmente. Verglichen wird immer Objekt und Attribut. Die Zuordnung zum CSV-Layout stammt aus der Referenzmatrix.');
  add(evidence,'p','Der Sollwert stimmt mit dem gespeicherten H2-Testwert und der Mapping-Vorschau überein. Das prüft ein Beispiel und belegt keinen durchgängigen Laufzeitpfad über alle Batch-Schritte.');
 }
 $('filter').oninput=list;

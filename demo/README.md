@@ -2,15 +2,43 @@
 
 Die Demo simuliert den Umstieg von einem Host-Vertragsbestand auf ein relationales Zielmodell. Alle Daten, Tarifcodes und fachlichen Regeln sind erfunden. Der Host liefert hier einen bereits dekodierten UTF-8-Export mit Semikolon als Trenner. EBCDIC, Copybooks und gepackte Dezimalfelder sind keine Bestandteile der Demo.
 
-**Einstieg** · [Interaktiver Feldvergleich zum Herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/demo/reports/Vertragsmigration.html) · [15 Analyseaufgaben mit Soll-Ergebnissen](AUFGABEN.md) · [Feldmatrix](lineage.csv) · [Eingabe](app/src/main/resources/host.csv) · [Zuweisungen](mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java) · [Zielmodell](storage/src/main/java/lab/migration/storage/Policy.java)
+**Einstieg** · [Interaktiver Feldvergleich zum Herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/demo/reports/Vertragsmigration.html) · [15 Analyseaufgaben mit Soll-Ergebnissen](AUFGABEN.md) · [Feldmatrix](lineage.csv) · [Eingabe](app/src/main/resources/host.csv) · [Zuweisungen](mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java) · [Zielmodell](storage/src/main/java/lab/migration/storage/Vertrag.java)
+
+## Fachliche Objekte
+
+Jedes Attribut gehört auf beiden Seiten zu einem fachlichen Objekt. Die Kopfzeile der Host-Datei nennt es vor dem Feldnamen, zum Beispiel `BEITRAG.BEITR_CT`.
+
+| Host-Segment | Host-Felder | Zielobjekt = Tabelle | Zielattribute |
+| --- | --- | --- | --- |
+| HostVertrag | VTR_NR, SPARTE, TARIF, BEGINN, ABLAUF, STATUS | Vertrag | policyNumber, product, plan, effectiveDate, expiryDate, status |
+| HostVorgang | AEND_NR | Vorgang | revision, reviewRequired |
+| HostPartner | KD_NR, VERMIT | Partner | holderId, brokerId |
+| HostRisiko | PLZ, LAND | Risiko | postalCode, country |
+| HostBeitrag | BEITR_CT, ZAHL_W, WAEHR | Beitrag | installment, paymentsPerYear, currency, annualPremium |
+| HostDeckung | VSUM_CT | Deckung | insuredSum |
+| HostSelbstbeteiligung | SELB_CT | Selbstbeteiligung | deductible |
+
+Im Host stehen die sieben Segmente nebeneinander in einem Satz ([HostPolicy](domain/src/main/java/lab/migration/domain/HostPolicy.java)). Im Ziel bilden sie eine Hierarchie.
+
+```text
+Vertrag
+├── Vorgang
+├── Partner
+├── Beitrag
+└── Risiko
+    └── Deckung
+        └── Selbstbeteiligung
+```
+
+Ein Zielattribut entsteht nicht immer aus dem gleichnamigen Segment. `Vorgang.reviewRequired` hängt von `HostVertrag.stateCode` sowie `HostBeitrag.premiumCents` und `HostBeitrag.frequencyCode` ab. Die Demo führt je Vertrag genau ein Objekt jeder Art. Mehrere Risiken oder Deckungen pro Vertrag sind nicht abgebildet.
 
 ## In IntelliJ ausprobieren
 
 1. [CodeAtlas 0.3.0](../intellij/README.md) installieren. Die ältere Version 0.2 erkennt u. a. Dezimaloperationen und ausgewählte switch-Ausdrücke noch nicht.
 2. **Diese** [pom.xml](pom.xml) als Maven-Projekt öffnen, JDK 21 auswählen und alle zehn Module importieren. Für den ersten Build werden die Abhängigkeiten über Maven geladen.
 3. Im Terminal im Verzeichnis `demo` mit `mvn clean verify` bauen. MapStruct erzeugt die Implementierung für das Ereignis. Die Konsole zeigt beim absichtlichen Neustarttest einen Fehler mit `RESTART_DEMO`. Maßgeblich sind die abschließenden Testergebnisse.
-4. In `Policy.java` den Cursor auf die **Deklaration** von `annualPremium` setzen. Rechtsklick → **CodeAtlas → Trace Attribute → Herkunft**. Bei mehreren Pfaden die Schreibstelle in `setAnnualPremium` wählen. Einer der Pfade führt über `installment` zu `premiumCents`, der zweite über `paymentsPerYear` zu `frequencyCode`.
-5. In `HostPolicy.java` bei `premiumCents` die Gegenrichtung **Verwendung** ausprobieren. Die weitere Wirkung auf die Prüfflagge untersuchen. Klicks auf die Knoten öffnen die Quellstellen. Testklassen, Vorschau und bewusst fehlerhafte Übungsfälle können im IDE-Projekt zusätzliche Wege erzeugen.
+4. In `Beitrag.java` den Cursor auf die **Deklaration** von `annualPremium` setzen. Rechtsklick → **CodeAtlas → Trace Attribute → Herkunft**. Bei mehreren Pfaden die Schreibstelle in `setAnnualPremium` wählen. Einer der Pfade führt über `installment` zu `premiumCents`, der zweite über `paymentsPerYear` zu `frequencyCode`.
+5. In `HostBeitrag.java` bei `premiumCents` die Gegenrichtung **Verwendung** ausprobieren. Die weitere Wirkung auf die Prüfflagge untersuchen. Klicks auf die Knoten öffnen die Quellstellen. Testklassen, Vorschau und bewusst fehlerhafte Übungsfälle können im IDE-Projekt zusätzliche Wege erzeugen.
 
 ### Die erste fachliche Frage
 
@@ -18,10 +46,10 @@ Warum stehen für Vertrag **004711** im Ziel 1.481,40 EUR Jahresbeitrag?
 
 | Quelle | Verarbeitung | Wert im Ziel |
 | --- | --- | --- |
-| BEITR_CT = 000012345 | Dezimalpunkt zwei Stellen nach links | installment = 123.45 |
-| ZAHL_W = M | Monatlich, zwölf Raten | paymentsPerYear = 12 |
-| Beide Felder | 123,45 × 12 | annualPremium = 1481.40 |
-| STATUS = A und Jahresbeitrag | Aktiv und mindestens 2.500,00 in Vertragswährung | reviewRequired = false |
+| BEITRAG.BEITR_CT = 000012345 | Dezimalpunkt zwei Stellen nach links | Beitrag.installment = 123.45 |
+| BEITRAG.ZAHL_W = M | Monatlich, zwölf Raten | Beitrag.paymentsPerYear = 12 |
+| Beide Felder | 123,45 × 12 | Beitrag.annualPremium = 1481.40 |
+| VERTRAG.STATUS = A und Jahresbeitrag | Aktiv und mindestens 2.500,00 in Vertragswährung | Vorgang.reviewRequired = false |
 
 Die letzte Regel ist eine frei gewählte Beispielregel. Ein reales Projekt müsste die fachliche Freigabe und den Versionsstand jeder Zuordnung separat dokumentieren.
 
@@ -63,7 +91,7 @@ curl http://127.0.0.1:18412/policies/004711
 curl -H "Content-Type: application/json" --data-binary @example.json http://127.0.0.1:18412/preview
 ```
 
-Der Server bindet standardmäßig an die Loopback-Adresse. Die Vorschau nimmt ein vollständiges HostPolicy-Objekt mit allen 16 Zeichenketten entgegen, ruft denselben Assembler auf und speichert nichts. Für unvollständige JSON-Objekte gibt es keine allgemeine Eingabeprüfung. Die Preview liest die Ein- und Ausgabewerte über [TraceSnapshot](mapping/src/main/java/lab/migration/mapping/TraceSnapshot.java) aus. Die Regelbezeichnungen sind dort hinterlegt. Das ist keine dynamische Instrumentierung des Aufrufstapels. Nur synthetische Daten verwenden.
+Der Server bindet standardmäßig an die Loopback-Adresse. Die Vorschau nimmt ein vollständiges HostPolicy-Objekt mit allen sieben Segmenten und 16 Zeichenketten entgegen, ruft denselben Assembler auf und speichert nichts. Für unvollständige JSON-Objekte gibt es keine allgemeine Eingabeprüfung. Die Preview liest die Ein- und Ausgabewerte über [TraceSnapshot](mapping/src/main/java/lab/migration/mapping/TraceSnapshot.java) aus. Die Regelbezeichnungen sind dort hinterlegt. Das ist keine dynamische Instrumentierung des Aufrufstapels. Nur synthetische Daten verwenden.
 
 ### Feldvergleich reproduzieren
 
@@ -77,7 +105,7 @@ Das Skript benötigt Python ab 3.10, JDK 21, das zuvor gebaute Boot-JAR und den 
 - `target/lineage/architecture.html` enthält den vollständigen CodeAtlas-Graphen.
 - `target/lineage/comparison.json` eignet sich für einen maschinellen Soll-Ist-Vergleich.
 
-**Messgrenze** · Das Skript folgt allen Wertkanten von den Schreibstellen in Policy rückwärts bis zu den gelesenen Komponenten von HostPolicy. Es vergleicht Mengen, keine vollständigen Pfade oder deren Reihenfolge. Auch unaufgerufene Übungsklassen können zusätzliche Pfade beitragen. Ein Treffer beweist weder korrekte Berechnungen noch eine bestimmte Laufzeitausführung. Der IDE-Test prüft die Mapping-Klassen isoliert.
+**Messgrenze** · Das Skript folgt allen Wertkanten von den Schreibstellen der Zielobjekte rückwärts bis zu den gelesenen Komponenten der Host-Segmente. Es vergleicht Mengen aus Objekt und Attribut, keine vollständigen Pfade oder deren Reihenfolge. Auch unaufgerufene Übungsklassen können zusätzliche Pfade beitragen. Ein Treffer beweist weder korrekte Berechnungen noch eine bestimmte Laufzeitausführung. Der IDE-Test prüft die Mapping-Klassen isoliert.
 
 Das CSV-Layout und die JPA-Spalten stehen in der Referenzmatrix. Der Vergleich nutzt die mitgelieferten [Vorschauwerte](evidence/preview.json) und [gespeicherten Werte](evidence/policy.json) aus dem Demo-Lauf. Nach fachlichen Änderungen die Daten über die beiden REST-Endpunkte frisch erheben und die Referenz erst nach Prüfung aktualisieren. Die Maven-Tests erzeugen die Datenbank bei jedem Lauf neu.
 
@@ -94,11 +122,11 @@ Der Generator verweigert das Überschreiben vorhandener Dateien und erzeugt eind
 
 | Maven-Modul | Verantwortung |
 | --- | --- |
-| domain | Eingabe- und Ereignisverträge, Zähler und Fehler |
+| domain | Host-Segmente, Ereignisverträge, Zähler und Fehler |
 | host | Streaming-Reader, Zeilennummern, Spaltenpositionen, Generator |
 | rules | Konvertierung, fachliche Prüfungen und Archivfilter |
-| storage | JPA für Vertrag, Reject und Outbox |
-| mapping | Explizite Setter für alle Zielattribute, MapStruct für das Event |
+| storage | JPA für Vertrag und seine sechs Teilobjekte, Reject und Outbox |
+| mapping | Eine Methode je Zielobjekt mit expliziten Settern, MapStruct für das Event |
 | events | Ereignisschlüssel, Nutzdaten und Kafka MockProducer |
 | processing | Processor, Writer, Fehlerplan und SkipListener |
 | job | Chunk-Transaktionen, Restart, Versand und Mengenabgleich |

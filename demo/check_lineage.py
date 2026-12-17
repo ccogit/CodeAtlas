@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parent
 CLI = ROOT.parent / "codeatlas"
 JAR = ROOT / "app/target/app-1.0.0.jar"
 OUT = ROOT / "target/lineage"
+SEGMENTS = {"HostVertrag", "HostVorgang", "HostPartner", "HostRisiko", "HostBeitrag",
+            "HostDeckung", "HostSelbstbeteiligung"}
 BASE = "https://github.com/ccogit/CodeAtlas/blob/main/demo/"
 
 
@@ -36,7 +38,18 @@ def scan(tmp):
                     "--classpath", os.pathsep.join(sorted(deps))], check=True)
     subprocess.run([sys.executable, CLI, "report", "--index", OUT,
                     "--out", OUT / "architecture.html"], check=True)
-    return json.loads((OUT / "graph.json").read_text())
+    return json.loads((OUT / "graph.json").read_text(encoding="utf-8"))
+
+
+def flatten(entity, values):
+    """Nested target objects become attributes such as Beitrag.annualPremium."""
+    result = {}
+    for name, value in values.items():
+        if isinstance(value, dict):
+            result.update(flatten(name[0].upper() + name[1:], value))
+        else:
+            result[entity + "." + name] = value
+    return result
 
 
 def evaluate(graph):
@@ -49,8 +62,8 @@ def evaluate(graph):
         if edge["kind"] not in {"MODULE", "DEPENDS_ON", "CALLS", "DECLARES"}:
             incoming[edge["b"]].append(edge["a"])
 
-    def origins(field):
-        key = "storage:lab.migration.storage.Policy#" + field
+    def origins(target):
+        key = "storage:lab.migration.storage." + target.replace(".", "#")
         pending = [i for i,n in nodes.items() if n["field"] == key and n["kind"] == "WRITE"]
         visited, found = set(), set()
         while pending:
@@ -59,27 +72,31 @@ def evaluate(graph):
                 continue
             visited.add(i)
             n = nodes[i]
-            if n["field"].startswith("domain:lab.migration.domain.HostPolicy#") and n["kind"] == "READ":
-                found.add(n["field"].split("#")[-1])
+            if n["kind"] == "READ" and n["field"].startswith("domain:lab.migration.domain.Host"):
+                owner, component = n["field"].rsplit(".", 1)[-1].split("#")
+                if owner in SEGMENTS:
+                    found.add(owner + "." + component)
             pending.extend(incoming[i])
         return sorted(found)
 
     def link(name, token):
         path, = ROOT.glob("*/src/main/java/**/" + name + ".java")
-        lines = path.read_text().splitlines()
+        lines = path.read_text(encoding="utf-8").splitlines()
         line = next(i for i,s in enumerate(lines, 1) if token in s)
         return BASE + path.relative_to(ROOT).as_posix() + "#L" + str(line)
 
     with (ROOT / "lineage.csv").open(encoding="utf-8") as file:
         matrix = list(csv.DictReader(file, delimiter=";"))
-    stored = json.loads((ROOT / "evidence/policy.json").read_text(), parse_float=Decimal)
-    evidence = json.loads((ROOT / "evidence/preview.json").read_text())["fields"]
+    stored = flatten("Vertrag", json.loads((ROOT / "evidence/policy.json").read_text(encoding="utf-8"),
+                                           parse_float=Decimal))
+    evidence = json.loads((ROOT / "evidence/preview.json").read_text(encoding="utf-8"))["fields"]
     preview = {e["target"]: e for e in evidence}
     if set(stored) != {r["target"] for r in matrix} or len(matrix) != len(evidence):
         raise ValueError("Mismatch between fields and reference data")
     for row in matrix:
         name = row["target"]
-        observed = preview["policy." + row["column"]]
+        entity, attribute = name.split(".")
+        observed = preview[row["column"]]
         value = stored[name]
         output = "null" if value is None else str(value).lower() if isinstance(value, bool) else str(value)
         if (row["expected"] != output or output != observed["output"]
@@ -88,12 +105,12 @@ def evaluate(graph):
         row["input"] = observed["input"]
         row["found"] = origins(name)
         row["match"] = row["found"] == sorted(row["components"].split(","))
-        setter = "set" + name[0].upper() + name[1:]
+        setter = "set" + attribute[0].upper() + attribute[1:]
         row["links"] = {
-            **{name: link("HostDecoder", "/* " + name + " */") for name in row["host"].split(" + ")},
+            **{host: link("HostDecoder", "/* " + host + " */") for host in row["host"].split(" + ")},
             "Regel": link(row["rule"], " apply("),
             "Zuweisung": link("PolicyAssembler", setter + "("),
-            "Spalte": link("Policy", 'name = "' + row["column"] + '"')
+            "Spalte": link(entity, 'name = "' + row["column"].split(".")[1] + '"')
         }
     return matrix
 

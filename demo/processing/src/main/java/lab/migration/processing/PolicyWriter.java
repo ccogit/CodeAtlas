@@ -7,17 +7,17 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PolicyWriter implements ItemWriter<MappedPolicy> {
-    private final PolicyRepository policies;
+    private final VertragRepository vertraege;
     private final OutboxRepository outbox;
     private final OutboxFactory factory = new OutboxFactory();
 
-    public PolicyWriter(PolicyRepository policies, OutboxRepository outbox) {
-        this.policies = policies;
+    public PolicyWriter(VertragRepository vertraege, OutboxRepository outbox) {
+        this.vertraege = vertraege;
         this.outbox = outbox;
     }
     public void write(Chunk<? extends MappedPolicy> chunk) {
         for (MappedPolicy item : chunk) {
-            policies.save(item.policy());
+            vertraege.save(item.vertrag());
             outbox.save(factory.pending(item.event()));
         }
     }

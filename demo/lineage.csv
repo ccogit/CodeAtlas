@@ -1,19 +1,19 @@
 host;components;target;column;rule;expected;description
-VTR_NR;contractNo;policyNumber;policy_number;PolicyNumberRule;004711;Leerzeichen und Bindestriche entfernen, Großschreibung. Führende Nullen erhalten.
-KD_NR;customerNo;holderId;holder_id;HolderIdRule;PH-00008;Randzeichen entfernen und PH- voranstellen.
-SPARTE;lineCode;product;product;ProductRule;MOTOR;01 → MOTOR, 02 → HOME, 03 → LIABILITY.
-SPARTE + TARIF;lineCode,tariffCode;plan;plan;PlanRule;MOTOR-K1;Produkt und normalisierter Tarif gemeinsam als Schlüssel.
-BEGINN;startYmd;effectiveDate;effective_date;EffectiveDateRule;2020-01-01;Striktes Datum YYYYMMDD.
-ABLAUF;endYmd;expiryDate;expiry_date;ExpiryDateRule;null;99991231 oder 00000000 → null, sonst striktes Datum.
-STATUS;stateCode;status;status;StatusRule;ACTIVE;A → ACTIVE, S → CANCELLED, R → PAUSED.
-BEITR_CT;premiumCents;installment;installment;InstallmentRule;123.45;Ganzzahl in Cent, Dezimalpunkt um zwei Stellen nach links.
-ZAHL_W;frequencyCode;paymentsPerYear;payments_per_year;PaymentsPerYearRule;12;M → 12, V → 4, H → 2, J → 1.
-WAEHR;currencyCode;currency;currency;CurrencyRule;EUR;Leer → EUR, sonst Großschreibung. Keine Umrechnung.
-VSUM_CT;sumCents;insuredSum;insured_sum;InsuredSumRule;50000.00;Deckungssumme in Cent → Dezimalbetrag.
-SELB_CT;excessCents;deductible;deductible;DeductibleRule;150.00;Leer → 0.00, sonst Cent → Dezimalbetrag.
-PLZ;postal;postalCode;postal_code;PostalCodeRule;01234;Fünf Ziffern als Text inklusive führender Null.
-LAND;countryCode;country;country;CountryRule;DE;D → DE, A → AT, CH → CH.
-VERMIT;agentNo;brokerId;broker_id;BrokerIdRule;AG-000007;000000 oder leer → null, sonst AG- voranstellen.
-AEND_NR;revisionNo;revision;revision;RevisionRule;3;Dezimale Versionsnummer ohne führende Nullen.
-BEITR_CT + ZAHL_W;premiumCents,frequencyCode;annualPremium;annual_premium;AnnualPremiumRule;1481.40;Ratenbetrag × Zahlungen pro Jahr, ohne Rundungsverlust.
-STATUS + BEITR_CT + ZAHL_W;stateCode,premiumCents,frequencyCode;reviewRequired;review_required;ReviewRequiredRule;false;Aktiv und Jahresbeitrag ab 2500.00 in Vertragswährung.
+VERTRAG.VTR_NR;HostVertrag.contractNo;Vertrag.policyNumber;vertrag.policy_number;PolicyNumberRule;004711;Leerzeichen und Bindestriche entfernen, Großschreibung. Führende Nullen erhalten.
+VERTRAG.SPARTE;HostVertrag.lineCode;Vertrag.product;vertrag.product;ProductRule;MOTOR;01 → MOTOR, 02 → HOME, 03 → LIABILITY.
+VERTRAG.SPARTE + VERTRAG.TARIF;HostVertrag.lineCode,HostVertrag.tariffCode;Vertrag.plan;vertrag.plan;PlanRule;MOTOR-K1;Produkt und normalisierter Tarif gemeinsam als Schlüssel.
+VERTRAG.BEGINN;HostVertrag.startYmd;Vertrag.effectiveDate;vertrag.effective_date;EffectiveDateRule;2020-01-01;Striktes Datum YYYYMMDD.
+VERTRAG.ABLAUF;HostVertrag.endYmd;Vertrag.expiryDate;vertrag.expiry_date;ExpiryDateRule;null;99991231 oder 00000000 → null, sonst striktes Datum.
+VERTRAG.STATUS;HostVertrag.stateCode;Vertrag.status;vertrag.status;StatusRule;ACTIVE;A → ACTIVE, S → CANCELLED, R → PAUSED.
+VORGANG.AEND_NR;HostVorgang.revisionNo;Vorgang.revision;vorgang.revision;RevisionRule;3;Dezimale Versionsnummer ohne führende Nullen.
+VERTRAG.STATUS + BEITRAG.BEITR_CT + BEITRAG.ZAHL_W;HostVertrag.stateCode,HostBeitrag.premiumCents,HostBeitrag.frequencyCode;Vorgang.reviewRequired;vorgang.review_required;ReviewRequiredRule;false;Aktiv und Jahresbeitrag ab 2500.00 in Vertragswährung.
+PARTNER.KD_NR;HostPartner.customerNo;Partner.holderId;partner.holder_id;HolderIdRule;PH-00008;Randzeichen entfernen und PH- voranstellen.
+PARTNER.VERMIT;HostPartner.agentNo;Partner.brokerId;partner.broker_id;BrokerIdRule;AG-000007;000000 oder leer → null, sonst AG- voranstellen.
+RISIKO.PLZ;HostRisiko.postal;Risiko.postalCode;risiko.postal_code;PostalCodeRule;01234;Fünf Ziffern als Text inklusive führender Null.
+RISIKO.LAND;HostRisiko.countryCode;Risiko.country;risiko.country;CountryRule;DE;D → DE, A → AT, CH → CH.
+BEITRAG.BEITR_CT;HostBeitrag.premiumCents;Beitrag.installment;beitrag.installment;InstallmentRule;123.45;Ganzzahl in Cent, Dezimalpunkt um zwei Stellen nach links.
+BEITRAG.ZAHL_W;HostBeitrag.frequencyCode;Beitrag.paymentsPerYear;beitrag.payments_per_year;PaymentsPerYearRule;12;M → 12, V → 4, H → 2, J → 1.
+BEITRAG.WAEHR;HostBeitrag.currencyCode;Beitrag.currency;beitrag.currency;CurrencyRule;EUR;Leer → EUR, sonst Großschreibung. Keine Umrechnung.
+BEITRAG.BEITR_CT + BEITRAG.ZAHL_W;HostBeitrag.premiumCents,HostBeitrag.frequencyCode;Beitrag.annualPremium;beitrag.annual_premium;AnnualPremiumRule;1481.40;Ratenbetrag × Zahlungen pro Jahr, ohne Rundungsverlust.
+DECKUNG.VSUM_CT;HostDeckung.sumCents;Deckung.insuredSum;deckung.insured_sum;InsuredSumRule;50000.00;Deckungssumme in Cent → Dezimalbetrag.
+SELBSTBETEILIGUNG.SELB_CT;HostSelbstbeteiligung.excessCents;Selbstbeteiligung.deductible;selbstbeteiligung.deductible;DeductibleRule;150.00;Leer → 0.00, sonst Cent → Dezimalbetrag.
