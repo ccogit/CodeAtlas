@@ -66,12 +66,15 @@ function render(){
  list();const r=selected;const area=$('detail');area.replaceChildren();
  add(area,'h2',r.target);
  add(area,'p',r.description);
+ const many=r.instances.length>1;
+ const shown=key=>r.instances.map(i=>(many?i.id.split('/').slice(1).join('/')+': ':'')+i[key]).join('\n');
  const path=add(area,'div','','path');
- for(const [stage,name,value] of [['01 · Quelle',r.host,r.input],['02 · Regel',r.rule,r.components.split(',').join('\n+ ')],['03 · Ziel',r.column,r.expected]]){
+ for(const [stage,name,value] of [['01 · Quelle',r.host,shown('input')],['02 · Regel',r.rule,r.components.split(',').join('\n+ ')],['03 · Ziel',r.column,shown('output')]]){
   const card=add(path,'div');add(card,'h3',stage);add(card,'code',name);add(card,'code',value);
  }
  if(r.target==='Beitrag.annualPremium') add(area,'p','12.345 Cent ergeben 123,45 EUR pro Monat. Bei zwölf Zahlungen sind das 1.481,40 EUR im Jahr.');
  if(r.target==='Vorgang.reviewRequired') add(area,'p','Der Vertrag ist aktiv. Der Jahresbeitrag liegt unter der Prüfschwelle von 2.500,00 EUR.');
+ if(many) add(area,'p','Testvertrag 004711 hat zwei Risiken und drei Deckungen. Vor jedem Wert stehen die Risikonummer und bei Deckungen zusätzlich die Deckungsart.');
  const links=add(area,'div','','links');
  for(const [key,url] of Object.entries(r.links)){
   const a=add(links,'a',key+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';

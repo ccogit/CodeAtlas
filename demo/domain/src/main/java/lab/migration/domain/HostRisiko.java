@@ -1,5 +1,9 @@
 package lab.migration.domain;
 
-/** Segment RISIKO: Ort des versicherten Risikos. */
-public record HostRisiko(String postal,
-        String countryCode) {}
+import java.util.List;
+
+/** Segment RISIKO: Nummer und Ort eines versicherten Risikos mit seinen Deckungen. */
+public record HostRisiko(String riskNo,
+        String postal,
+        String countryCode,
+        List<HostDeckung> deckungen) {}

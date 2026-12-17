@@ -8,11 +8,15 @@ public class VolumeGenerator {
         if (count < 1) throw new IllegalArgumentException("Expected a positive record count");
         var samples = new SamplePortfolio();
         try (var file = Files.newBufferedWriter(path, StandardOpenOption.CREATE_NEW)) {
-            file.write(HostLayout.HEADER);
-            file.newLine();
-            for (long i = 1; i <= count; i++) {
-                file.write(samples.line(i));
+            for (String header : HostLayout.HEADER) {
+                file.write(header);
                 file.newLine();
+            }
+            for (long i = 1; i <= count; i++) {
+                for (String line : samples.records(i)) {
+                    file.write(line);
+                    file.newLine();
+                }
             }
         }
     }

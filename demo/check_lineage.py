@@ -41,14 +41,21 @@ def scan(tmp):
     return json.loads((OUT / "graph.json").read_text(encoding="utf-8"))
 
 
-def flatten(entity, values):
-    """Nested target objects become attributes such as Beitrag.annualPremium."""
-    result = {}
+CHILDREN = {"risiken": ("Risiko", "riskNumber"), "deckungen": ("Deckung", "coverageType")}
+
+
+def flatten(entity, values, instance, result):
+    """Collect {attribute: {instance: value}}. An instance such as 004711/1/FULL names one object."""
     for name, value in values.items():
-        if isinstance(value, dict):
-            result.update(flatten(name[0].upper() + name[1:], value))
+        if name in CHILDREN:
+            child, key = CHILDREN[name]
+            for item in value:
+                flatten(child, item, instance + "/" + str(item[key]), result)
+        elif isinstance(value, dict):
+            flatten(name[0].upper() + name[1:], value, instance, result)
         else:
-            result[entity + "." + name] = value
+            output = "null" if value is None else str(value).lower() if isinstance(value, bool) else str(value)
+            result.setdefault(entity + "." + name, {})[instance] = output
     return result
 
 
@@ -87,22 +94,24 @@ def evaluate(graph):
 
     with (ROOT / "lineage.csv").open(encoding="utf-8") as file:
         matrix = list(csv.DictReader(file, delimiter=";"))
-    stored = flatten("Vertrag", json.loads((ROOT / "evidence/policy.json").read_text(encoding="utf-8"),
-                                           parse_float=Decimal))
+    contract = json.loads((ROOT / "evidence/policy.json").read_text(encoding="utf-8"), parse_float=Decimal)
+    stored = flatten("Vertrag", contract, contract["policyNumber"], {})
     evidence = json.loads((ROOT / "evidence/preview.json").read_text(encoding="utf-8"))["fields"]
-    preview = {e["target"]: e for e in evidence}
-    if set(stored) != {r["target"] for r in matrix} or len(matrix) != len(evidence):
+    preview = defaultdict(dict)
+    for item in evidence:
+        preview[item["target"]][item["instance"]] = item
+    if set(stored) != {r["target"] for r in matrix} or sum(map(len, stored.values())) != len(evidence):
         raise ValueError("Mismatch between fields and reference data")
     for row in matrix:
         name = row["target"]
         entity, attribute = name.split(".")
         observed = preview[row["column"]]
-        value = stored[name]
-        output = "null" if value is None else str(value).lower() if isinstance(value, bool) else str(value)
-        if (row["expected"] != output or output != observed["output"]
-                or row["host"] != observed["source"] or row["rule"] != observed["rule"]):
+        values = stored[name]
+        if (row["expected"] != " | ".join(values.values())
+                or values != {i: e["output"] for i, e in observed.items()}
+                or any((row["host"], row["rule"]) != (e["source"], e["rule"]) for e in observed.values())):
             raise ValueError(name)
-        row["input"] = observed["input"]
+        row["instances"] = [{"id": i, "input": observed[i]["input"], "output": values[i]} for i in values]
         row["found"] = origins(name)
         row["match"] = row["found"] == sorted(row["components"].split(","))
         setter = "set" + attribute[0].upper() + attribute[1:]

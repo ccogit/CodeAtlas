@@ -2,7 +2,7 @@
 
 Die Demo simuliert den Umstieg von einem Host-Vertragsbestand auf ein relationales Zielmodell. Alle Daten, Tarifcodes und fachlichen Regeln sind erfunden. Der Host liefert hier einen bereits dekodierten UTF-8-Export mit Semikolon als Trenner. EBCDIC, Copybooks und gepackte Dezimalfelder sind keine Bestandteile der Demo.
 
-**Einstieg** · [Interaktiver Feldvergleich zum Herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/demo/reports/Vertragsmigration.html) · [15 Analyseaufgaben mit Soll-Ergebnissen](AUFGABEN.md) · [Feldmatrix](lineage.csv) · [Eingabe](app/src/main/resources/host.csv) · [Zuweisungen](mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java) · [Zielmodell](storage/src/main/java/lab/migration/storage/Vertrag.java)
+**Einstieg** · [Interaktiver Feldvergleich zum Herunterladen](https://github.com/ccogit/CodeAtlas/raw/refs/heads/main/demo/reports/Vertragsmigration.html) · [16 Analyseaufgaben mit Soll-Ergebnissen](AUFGABEN.md) · [Feldmatrix](lineage.csv) · [Eingabe](app/src/main/resources/host.csv) · [Zuweisungen](mapping/src/main/java/lab/migration/mapping/PolicyAssembler.java) · [Zielmodell](storage/src/main/java/lab/migration/storage/Vertrag.java)
 
 ## Fachliche Objekte
 
@@ -13,24 +13,43 @@ Jedes Attribut gehört auf beiden Seiten zu einem fachlichen Objekt. Die Kopfzei
 | HostVertrag | VTR_NR, SPARTE, TARIF, BEGINN, ABLAUF, STATUS | Vertrag | policyNumber, product, plan, effectiveDate, expiryDate, status |
 | HostVorgang | AEND_NR | Vorgang | revision, reviewRequired |
 | HostPartner | KD_NR, VERMIT | Partner | holderId, brokerId |
-| HostRisiko | PLZ, LAND | Risiko | postalCode, country |
 | HostBeitrag | BEITR_CT, ZAHL_W, WAEHR | Beitrag | installment, paymentsPerYear, currency, annualPremium |
-| HostDeckung | VSUM_CT | Deckung | insuredSum |
-| HostSelbstbeteiligung | SELB_CT | Selbstbeteiligung | deductible |
+| HostRisiko (1–n) | RIS_NR, PLZ, LAND | Risiko | riskNumber, postalCode, country |
+| HostDeckung (1–n je Risiko) | DECK_ART, VSUM_CT | Deckung | coverageType, insuredSum |
+| HostSelbstbeteiligung (1 je Deckung) | SELB_CT | Selbstbeteiligung | deductible |
 
-Im Host stehen die sieben Segmente nebeneinander in einem Satz ([HostPolicy](domain/src/main/java/lab/migration/domain/HostPolicy.java)). Im Ziel bilden sie eine Hierarchie.
+Host und Ziel bilden dieselbe Hierarchie.
 
 ```text
 Vertrag
 ├── Vorgang
 ├── Partner
 ├── Beitrag
-└── Risiko
-    └── Deckung
+└── Risiko 1–n
+    └── Deckung 1–n
         └── Selbstbeteiligung
 ```
 
-Ein Zielattribut entsteht nicht immer aus dem gleichnamigen Segment. `Vorgang.reviewRequired` hängt von `HostVertrag.stateCode` sowie `HostBeitrag.premiumCents` und `HostBeitrag.frequencyCode` ab. Die Demo führt je Vertrag genau ein Objekt jeder Art. Mehrere Risiken oder Deckungen pro Vertrag sind nicht abgebildet.
+Die Host-Datei enthält eine Zeile je Satzart. Die sieben Kopfzeilen beschreiben die Spalten. Ein Vertrag beginnt mit `VERTRAG` und reicht bis zum nächsten. Eine Deckung gehört zum zuletzt genannten Risiko, eine Selbstbeteiligung zur zuletzt genannten Deckung. Der [HostContractReader](host/src/main/java/lab/migration/host/HostContractReader.java) fasst die Sätze zu einem Item zusammen.
+
+```text
+VERTRAG; 00-4711 ;01; k1 ;20200101;99991231;A
+VORGANG;0003
+PARTNER;00008;000007
+BEITRAG;000012345;M;eur
+RISIKO;001;01234;D
+DECKUNG;HP;5000000
+SELBSTBETEILIGUNG;15000
+DECKUNG;VK;2500000
+SELBSTBETEILIGUNG;50000
+RISIKO;002;20095;D
+DECKUNG;HP;5000000
+SELBSTBETEILIGUNG;15000
+```
+
+Fachlich abgelehnt werden Verträge ohne Risiko (`MISSING_RISK`), Risiken ohne Deckung (`MISSING_COVERAGE`), doppelte Risikonummern (`DUPLICATE_RISK`) und doppelte Deckungsarten je Risiko (`DUPLICATE_COVERAGE`). Der Beitrag gilt für den gesamten Vertrag und wird nicht auf Risiken verteilt.
+
+Ein Zielattribut entsteht nicht immer aus dem gleichnamigen Segment. `Vorgang.reviewRequired` hängt von `HostVertrag.stateCode` sowie `HostBeitrag.premiumCents` und `HostBeitrag.frequencyCode` ab.
 
 ## In IntelliJ ausprobieren
 
@@ -63,12 +82,12 @@ java -jar app/target/app-1.0.0.jar
 java -jar app/target/app-1.0.0.jar --demo.crash=true
 ```
 
-Der erste Aufruf läuft mit Chunkgröße 2. Er liest acht Verträge, schreibt fünf, protokolliert zwei Ablehnungen und filtert einen archivierten Vertrag. Die Nummer 00-4717 provoziert genau einen temporären Fehler. Der zweite Aufruf erzeugt zusätzlich einen absichtlichen Abbruch und startet dieselbe Jobinstanz innerhalb desselben Prozesses erneut. Drei Verträge sind dann bereits gespeichert. Die wiederholten Leseversuche zählen mit. Zehn Lesevorgänge bedeuten hier acht Eingabezeilen. Bei Prozessende geht die H2-Datenbank verloren.
+Der erste Aufruf läuft mit Chunkgröße 2. Er liest acht Verträge, schreibt fünf, protokolliert zwei Ablehnungen und filtert einen archivierten Vertrag. Die Nummer 00-4717 provoziert genau einen temporären Fehler. Der zweite Aufruf erzeugt zusätzlich einen absichtlichen Abbruch und startet dieselbe Jobinstanz innerhalb desselben Prozesses erneut. Drei Verträge sind dann bereits gespeichert. Die wiederholten Leseversuche zählen mit. Zehn Lesevorgänge bedeuten hier acht Verträge in der Eingabe. Bei Prozessende geht die H2-Datenbank verloren.
 
 | Host-Vertrag | Soll-Ergebnis |
 | --- | --- |
-| 00-4711 | Führende Nullen bleiben erhalten, offenes Ende, Monatsrate |
-| 00-4712 | Ruhend, EUR als Standard, kein Vermittler, kein Selbstbehalt |
+| 00-4711 | Zwei Risiken mit zusammen drei Deckungen, führende Nullen bleiben erhalten, offenes Ende, Monatsrate |
+| 00-4712 | Ruhend, EUR als Standard, kein Vermittler, zwei Deckungen, Hausrat ohne Selbstbehalt |
 | 00-4713 | Fehler INVALID_DATE, da der 29.02.2023 ungültig ist |
 | 00-4714 | Jahresbeitrag genau 2.500,00 und Prüfkennzeichen gesetzt |
 | 00-4715 | Fehler UNKNOWN_PRODUCT bei Sparte 99 |
@@ -91,7 +110,7 @@ curl http://127.0.0.1:18412/policies/004711
 curl -H "Content-Type: application/json" --data-binary @example.json http://127.0.0.1:18412/preview
 ```
 
-Der Server bindet standardmäßig an die Loopback-Adresse. Die Vorschau nimmt ein vollständiges HostPolicy-Objekt mit allen sieben Segmenten und 16 Zeichenketten entgegen, ruft denselben Assembler auf und speichert nichts. Für unvollständige JSON-Objekte gibt es keine allgemeine Eingabeprüfung. Die Preview liest die Ein- und Ausgabewerte über [TraceSnapshot](mapping/src/main/java/lab/migration/mapping/TraceSnapshot.java) aus. Die Regelbezeichnungen sind dort hinterlegt. Das ist keine dynamische Instrumentierung des Aufrufstapels. Nur synthetische Daten verwenden.
+Der Server bindet standardmäßig an die Loopback-Adresse. Die Vorschau nimmt ein vollständiges HostPolicy-Objekt mit beliebig vielen Risiken und Deckungen entgegen, ruft denselben Assembler auf und speichert nichts. Für unvollständige JSON-Objekte gibt es keine allgemeine Eingabeprüfung. Die Preview liest die Ein- und Ausgabewerte über [TraceSnapshot](mapping/src/main/java/lab/migration/mapping/TraceSnapshot.java) aus. Die Regelbezeichnungen sind dort hinterlegt. Das ist keine dynamische Instrumentierung des Aufrufstapels. Nur synthetische Daten verwenden.
 
 ### Feldvergleich reproduzieren
 
@@ -101,11 +120,11 @@ python3 check_lineage.py
 
 Das Skript benötigt Python ab 3.10, JDK 21, das zuvor gebaute Boot-JAR und den übergeordneten CodeAtlas-Checkout. Es scannt die Java-Hauptquellen ohne Tests und ohne generierte Klassen. Die Bibliotheken liest es aus dem lokalen JAR. Anschließend öffnen:
 
-- `target/lineage/Vertragsmigration.html` zeigt alle 18 Attribute mit Sollwerten, statischen Quellen und Quelltextlinks.
+- `target/lineage/Vertragsmigration.html` zeigt alle 20 Attribute mit Sollwerten, statischen Quellen und Quelltextlinks.
 - `target/lineage/architecture.html` enthält den vollständigen CodeAtlas-Graphen.
 - `target/lineage/comparison.json` eignet sich für einen maschinellen Soll-Ist-Vergleich.
 
-**Messgrenze** · Das Skript folgt allen Wertkanten von den Schreibstellen der Zielobjekte rückwärts bis zu den gelesenen Komponenten der Host-Segmente. Es vergleicht Mengen aus Objekt und Attribut, keine vollständigen Pfade oder deren Reihenfolge. Auch unaufgerufene Übungsklassen können zusätzliche Pfade beitragen. Ein Treffer beweist weder korrekte Berechnungen noch eine bestimmte Laufzeitausführung. Der IDE-Test prüft die Mapping-Klassen isoliert.
+**Messgrenze** · Das Skript folgt allen Wertkanten von den Schreibstellen der Zielobjekte rückwärts bis zu den gelesenen Komponenten der Host-Segmente. Es vergleicht Mengen aus Objekt und Attribut, keine vollständigen Pfade oder deren Reihenfolge. Auch unaufgerufene Übungsklassen können zusätzliche Pfade beitragen. Ein Treffer beweist weder korrekte Berechnungen noch eine bestimmte Laufzeitausführung. CodeAtlas verfolgt keine einzelnen Listenelemente. Die Zuordnung je Risiko und Deckung belegen die Maven-Tests und der Wertevergleich. Der IDE-Test prüft die Mapping-Klassen isoliert.
 
 Das CSV-Layout und die JPA-Spalten stehen in der Referenzmatrix. Der Vergleich nutzt die mitgelieferten [Vorschauwerte](evidence/preview.json) und [gespeicherten Werte](evidence/policy.json) aus dem Demo-Lauf. Nach fachlichen Änderungen die Daten über die beiden REST-Endpunkte frisch erheben und die Referenz erst nach Prüfung aktualisieren. Die Maven-Tests erzeugen die Datenbank bei jedem Lauf neu.
 
@@ -123,7 +142,7 @@ Der Generator verweigert das Überschreiben vorhandener Dateien und erzeugt eind
 | Maven-Modul | Verantwortung |
 | --- | --- |
 | domain | Host-Segmente, Ereignisverträge, Zähler und Fehler |
-| host | Streaming-Reader, Zeilennummern, Spaltenpositionen, Generator |
+| host | Streaming-Reader, Satzarten, Gruppierung je Vertrag, Zeilennummern, Generator |
 | rules | Konvertierung, fachliche Prüfungen und Archivfilter |
 | storage | JPA für Vertrag und seine sechs Teilobjekte, Reject und Outbox |
 | mapping | Eine Methode je Zielobjekt mit expliziten Settern, MapStruct für das Event |
@@ -133,6 +152,6 @@ Der Generator verweigert das Überschreiben vorhandener Dateien und erzeugt eind
 | api | REST-Abfragen und schreibfreie Vorschau |
 | app | Spring Boot, Demo-Daten, Tests und isolierte Architekturfehler |
 
-Ein Chunk speichert Vertrag und Outbox in derselben Transaktion. Erst nach beendetem Import verarbeitet ein zweiter Step die Outbox in Gruppen bis 100. Das Kafka-Testdouble verwirft die Historie nach Bestätigung. Es gibt keinen Broker und keine garantierte Exactly-once-Zustellung. Die Demo erwartet höchstens einen Datensatz pro normalisierter Vertragsnummer. Der Mengenabgleich erkennt zusammengefallene Schlüssel erst nach dem Import. Strukturell fehlerhafte Dateien stoppen den Job. Fachfehler vom Typ BadRecord dürfen bis zum Skip-Limit von 100 auftreten. Das Postleitzahlenformat ist hier bewusst auf fünf Stellen beschränkt.
+Ein Chunk speichert Vertrag und Outbox in derselben Transaktion. Erst nach beendetem Import verarbeitet ein zweiter Step die Outbox in Gruppen bis 100. Das Kafka-Testdouble verwirft die Historie nach Bestätigung. Es gibt keinen Broker und keine garantierte Exactly-once-Zustellung. Die Demo erwartet höchstens einen Datensatz pro normalisierter Vertragsnummer. Der Mengenabgleich erkennt zusammengefallene Schlüssel erst nach dem Import. Strukturell fehlerhafte Dateien stoppen den Job, etwa eine Deckung ohne vorheriges Risiko. Fachfehler vom Typ BadRecord dürfen bis zum Skip-Limit von 100 auftreten. Das Postleitzahlenformat ist hier bewusst auf fünf Stellen beschränkt.
 
 Die drei Klassen mit Präfix Legacy im Modul app sind absichtlich fehlerhaft und weder Beans noch Teil des Importjobs. Sie ermöglichen die Unterscheidung zwischen statisch möglichem Pfad und tatsächlich genutztem Ablauf.

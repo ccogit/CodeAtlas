@@ -1,10 +1,10 @@
 package lab.migration.domain;
 
-/** Ein Host-Satz je Vertrag, gegliedert in fachliche Segmente. */
+import java.util.List;
+
+/** Ein Host-Vertrag, zusammengesetzt aus seinen Satzarten. Er enthält beliebig viele Risiken. */
 public record HostPolicy(HostVertrag vertrag,
         HostVorgang vorgang,
         HostPartner partner,
-        HostRisiko risiko,
         HostBeitrag beitrag,
-        HostDeckung deckung,
-        HostSelbstbeteiligung selbstbeteiligung) {}
+        List<HostRisiko> risiken) {}

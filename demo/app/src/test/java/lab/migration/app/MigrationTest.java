@@ -34,25 +34,33 @@ class MigrationTest {
             Assertions.assertEquals("123.45", vertrag.getBeitrag().getInstallment().toPlainString());
             Assertions.assertEquals(12, vertrag.getBeitrag().getPaymentsPerYear());
             Assertions.assertEquals("EUR", vertrag.getBeitrag().getCurrency());
-            Assertions.assertEquals("50000.00", vertrag.getRisiko().getDeckung().getInsuredSum().toPlainString());
-            Assertions.assertEquals("150.00", vertrag.getRisiko().getDeckung().getSelbstbeteiligung().getDeductible().toPlainString());
-            Assertions.assertEquals("01234", vertrag.getRisiko().getPostalCode());
-            Assertions.assertEquals("DE", vertrag.getRisiko().getCountry());
             Assertions.assertEquals("AG-000007", vertrag.getPartner().getBrokerId());
             Assertions.assertEquals(3L, vertrag.getVorgang().getRevision());
             Assertions.assertEquals("1481.40", vertrag.getBeitrag().getAnnualPremium().toPlainString());
             Assertions.assertFalse(vertrag.getVorgang().getReviewRequired());
             Assertions.assertTrue(vertraege.findById("004714").orElseThrow().getVorgang().getReviewRequired());
             var jdbc = ctx.getBean(org.springframework.jdbc.core.JdbcTemplate.class);
-            for (String table : java.util.List.of("vertrag", "vorgang", "partner", "risiko", "beitrag",
-                    "deckung", "selbstbeteiligung"))
-                Assertions.assertEquals(5, jdbc.queryForObject("select count(*) from " + table, Integer.class), table);
+            var rows = java.util.Map.of("vertrag", 5, "vorgang", 5, "partner", 5, "beitrag", 5,
+                    "risiko", 6, "deckung", 8, "selbstbeteiligung", 8);
+            rows.forEach((table, count) -> Assertions.assertEquals(count,
+                    jdbc.queryForObject("select count(*) from " + table, Integer.class), table));
+            Assertions.assertEquals(2, vertrag.getRisiken().size());
+            Assertions.assertEquals("20095", vertrag.getRisiken().get(1).getPostalCode());
+            var first = vertrag.getRisiken().get(0);
+            Assertions.assertEquals(1L, first.getRiskNumber());
+            Assertions.assertEquals("01234", first.getPostalCode());
+            Assertions.assertEquals("DE", first.getCountry());
+            Assertions.assertEquals(java.util.List.of("FULL", "LIABILITY"),
+                    first.getDeckungen().stream().map(Deckung::getCoverageType).toList());
+            var liability = first.getDeckungen().get(1);
+            Assertions.assertEquals("50000.00", liability.getInsuredSum().toPlainString());
+            Assertions.assertEquals("150.00", liability.getSelbstbeteiligung().getDeductible().toPlainString());
             Assertions.assertTrue(vertraege.findById("004716").isEmpty());
             Assertions.assertEquals("004711|3|ACTIVE|1481.40", ctx.getBean(OutboxRepository.class)
                     .findById("004711:3").orElseThrow().getPayload());
             var rejected = ctx.getBean(RejectRepository.class);
-            Assertions.assertEquals("INVALID_DATE", rejected.findById("4").orElseThrow().getReason());
-            Assertions.assertEquals("UNKNOWN_PRODUCT", rejected.findById("6").orElseThrow().getReason());
+            Assertions.assertEquals("INVALID_DATE", rejected.findById("29").orElseThrow().getReason());
+            Assertions.assertEquals("UNKNOWN_PRODUCT", rejected.findById("43").orElseThrow().getReason());
         }
     }
 

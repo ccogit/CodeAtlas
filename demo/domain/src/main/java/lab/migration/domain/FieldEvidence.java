@@ -1,4 +1,5 @@
 package lab.migration.domain;
 
 
-public record FieldEvidence(String target, String source, String rule, String input, String output) {}
+/** instance nennt das konkrete Objekt, z. B. 004711, 004711/1 (Risiko) oder 004711/1/LIABILITY (Deckung). */
+public record FieldEvidence(String instance, String target, String source, String rule, String input, String output) {}

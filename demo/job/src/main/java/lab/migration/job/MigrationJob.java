@@ -1,14 +1,13 @@
 package lab.migration.job;
 
 import lab.migration.domain.*;
-import lab.migration.host.HostReaderFactory;
+import lab.migration.host.*;
 import lab.migration.processing.*;
 import org.springframework.batch.core.*;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.builder.StepBuilder;
-import org.springframework.batch.item.file.FlatFileItemReader;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -17,13 +16,13 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class MigrationJob {
     @Bean
     @StepScope
-    FlatFileItemReader<HostLine> hostReader(@Value("#{jobParameters['input']}") String input) {
+    HostContractReader hostReader(@Value("#{jobParameters['input']}") String input) {
         return new HostReaderFactory().create(input);
     }
 
     @Bean
     Step importPolicies(JobRepository repo, PlatformTransactionManager tx,
-                        FlatFileItemReader<HostLine> reader, ContractProcessor processor,
+                        HostContractReader reader, ContractProcessor processor,
                         PolicyWriter writer, SkipAudit skipAudit,
                         @Value("${demo.chunk:2}") int chunk) {
         return new StepBuilder("importPolicies", repo)

@@ -1,7 +1,10 @@
 package lab.migration.storage;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import java.time.LocalDate;
+import java.util.*;
 
 /** Wurzel des Zielmodells. Die übrigen Objekte werden mit dem Vertrag gespeichert. */
 @Entity
@@ -34,9 +37,11 @@ public class Vertrag {
     @JoinColumn(name = "partner_id")
     private Partner partner;
 
-    @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, optional = false)
-    @JoinColumn(name = "risiko_id")
-    private Risiko risiko;
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @JoinColumn(name = "policy_number", nullable = false)
+    @OrderBy("riskNumber")
+    private List<Risiko> risiken = new ArrayList<>();
 
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, optional = false)
     @JoinColumn(name = "beitrag_id")
@@ -58,8 +63,8 @@ public class Vertrag {
     public void setVorgang(Vorgang value) { this.vorgang = value; }
     public Partner getPartner() { return partner; }
     public void setPartner(Partner value) { this.partner = value; }
-    public Risiko getRisiko() { return risiko; }
-    public void setRisiko(Risiko value) { this.risiko = value; }
+    public List<Risiko> getRisiken() { return risiken; }
+    public void setRisiken(List<Risiko> value) { this.risiken = value; }
     public Beitrag getBeitrag() { return beitrag; }
     public void setBeitrag(Beitrag value) { this.beitrag = value; }
 }

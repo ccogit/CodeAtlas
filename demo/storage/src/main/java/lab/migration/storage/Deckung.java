@@ -3,7 +3,7 @@ package lab.migration.storage;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
-/** Versicherungssumme mit der zugehörigen Selbstbeteiligung. */
+/** Deckungsart und Versicherungssumme mit der zugehörigen Selbstbeteiligung. */
 @Entity
 @Table(name="deckung")
 public class Deckung {
@@ -12,6 +12,9 @@ public class Deckung {
     @GeneratedValue
     private Long id;
 
+    @Column(name = "coverage_type")
+    private String coverageType;
+
     @Column(name = "insured_sum")
     private BigDecimal insuredSum;
 
@@ -19,6 +22,8 @@ public class Deckung {
     @JoinColumn(name = "selbstbeteiligung_id")
     private Selbstbeteiligung selbstbeteiligung;
 
+    public String getCoverageType() { return coverageType; }
+    public void setCoverageType(String value) { this.coverageType = value; }
     public BigDecimal getInsuredSum() { return insuredSum; }
     public void setInsuredSum(BigDecimal value) { this.insuredSum = value; }
     public Selbstbeteiligung getSelbstbeteiligung() { return selbstbeteiligung; }

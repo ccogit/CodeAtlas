@@ -9,11 +9,13 @@ VORGANG.AEND_NR;HostVorgang.revisionNo;Vorgang.revision;vorgang.revision;Revisio
 VERTRAG.STATUS + BEITRAG.BEITR_CT + BEITRAG.ZAHL_W;HostVertrag.stateCode,HostBeitrag.premiumCents,HostBeitrag.frequencyCode;Vorgang.reviewRequired;vorgang.review_required;ReviewRequiredRule;false;Aktiv und Jahresbeitrag ab 2500.00 in Vertragswährung.
 PARTNER.KD_NR;HostPartner.customerNo;Partner.holderId;partner.holder_id;HolderIdRule;PH-00008;Randzeichen entfernen und PH- voranstellen.
 PARTNER.VERMIT;HostPartner.agentNo;Partner.brokerId;partner.broker_id;BrokerIdRule;AG-000007;000000 oder leer → null, sonst AG- voranstellen.
-RISIKO.PLZ;HostRisiko.postal;Risiko.postalCode;risiko.postal_code;PostalCodeRule;01234;Fünf Ziffern als Text inklusive führender Null.
-RISIKO.LAND;HostRisiko.countryCode;Risiko.country;risiko.country;CountryRule;DE;D → DE, A → AT, CH → CH.
+RISIKO.RIS_NR;HostRisiko.riskNo;Risiko.riskNumber;risiko.risk_number;RiskNumberRule;1 | 2;Laufende Nummer im Vertrag ohne führende Nullen.
+RISIKO.PLZ;HostRisiko.postal;Risiko.postalCode;risiko.postal_code;PostalCodeRule;01234 | 20095;Fünf Ziffern als Text inklusive führender Null.
+RISIKO.LAND;HostRisiko.countryCode;Risiko.country;risiko.country;CountryRule;DE | DE;D → DE, A → AT, CH → CH.
 BEITRAG.BEITR_CT;HostBeitrag.premiumCents;Beitrag.installment;beitrag.installment;InstallmentRule;123.45;Ganzzahl in Cent, Dezimalpunkt um zwei Stellen nach links.
 BEITRAG.ZAHL_W;HostBeitrag.frequencyCode;Beitrag.paymentsPerYear;beitrag.payments_per_year;PaymentsPerYearRule;12;M → 12, V → 4, H → 2, J → 1.
 BEITRAG.WAEHR;HostBeitrag.currencyCode;Beitrag.currency;beitrag.currency;CurrencyRule;EUR;Leer → EUR, sonst Großschreibung. Keine Umrechnung.
 BEITRAG.BEITR_CT + BEITRAG.ZAHL_W;HostBeitrag.premiumCents,HostBeitrag.frequencyCode;Beitrag.annualPremium;beitrag.annual_premium;AnnualPremiumRule;1481.40;Ratenbetrag × Zahlungen pro Jahr, ohne Rundungsverlust.
-DECKUNG.VSUM_CT;HostDeckung.sumCents;Deckung.insuredSum;deckung.insured_sum;InsuredSumRule;50000.00;Deckungssumme in Cent → Dezimalbetrag.
-SELBSTBETEILIGUNG.SELB_CT;HostSelbstbeteiligung.excessCents;Selbstbeteiligung.deductible;selbstbeteiligung.deductible;DeductibleRule;150.00;Leer → 0.00, sonst Cent → Dezimalbetrag.
+DECKUNG.DECK_ART;HostDeckung.coverageCode;Deckung.coverageType;deckung.coverage_type;CoverageTypeRule;FULL | LIABILITY | LIABILITY;HP → LIABILITY, TK → PARTIAL, VK → FULL, HR → CONTENTS, GL → GLASS.
+DECKUNG.VSUM_CT;HostDeckung.sumCents;Deckung.insuredSum;deckung.insured_sum;InsuredSumRule;25000.00 | 50000.00 | 50000.00;Deckungssumme in Cent → Dezimalbetrag.
+SELBSTBETEILIGUNG.SELB_CT;HostSelbstbeteiligung.excessCents;Selbstbeteiligung.deductible;selbstbeteiligung.deductible;DeductibleRule;500.00 | 150.00 | 150.00;Leer → 0.00, sonst Cent → Dezimalbetrag.

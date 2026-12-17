@@ -14,19 +14,46 @@
     "customerNo": "00008",
     "agentNo": "000007"
   },
-  "risiko": {
-    "postal": "01234",
-    "countryCode": "D"
-  },
   "beitrag": {
     "premiumCents": "000012345",
     "frequencyCode": "M",
     "currencyCode": "eur"
   },
-  "deckung": {
-    "sumCents": "5000000"
-  },
-  "selbstbeteiligung": {
-    "excessCents": "15000"
-  }
+  "risiken": [
+    {
+      "riskNo": "001",
+      "postal": "01234",
+      "countryCode": "D",
+      "deckungen": [
+        {
+          "coverageCode": "HP",
+          "sumCents": "5000000",
+          "selbstbeteiligung": {
+            "excessCents": "15000"
+          }
+        },
+        {
+          "coverageCode": "VK",
+          "sumCents": "2500000",
+          "selbstbeteiligung": {
+            "excessCents": "50000"
+          }
+        }
+      ]
+    },
+    {
+      "riskNo": "002",
+      "postal": "20095",
+      "countryCode": "D",
+      "deckungen": [
+        {
+          "coverageCode": "HP",
+          "sumCents": "5000000",
+          "selbstbeteiligung": {
+            "excessCents": "15000"
+          }
+        }
+      ]
+    }
+  ]
 }
