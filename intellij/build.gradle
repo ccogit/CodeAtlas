@@ -1,14 +1,22 @@
-// Offline build using the Java plugin and Kotlin compiler bundled in IDEA 2024.3.
+// Offline build using the Java and JCEF plugins and the Kotlin compiler bundled in IDEA 2026.3.
 plugins { id 'base' }
-version = '0.3.0'
+version = '0.4.0'
 def home = providers.gradleProperty('ideaHome').orElse(providers.environmentVariable('IDEA_HOME'))
 def ide = file(home.getOrElse('missing-idea-home'))
 def compiler = fileTree(new File(ide,'plugins/Kotlin/kotlinc/lib')) { include '*.jar' }
-def sdk = files(['lib', 'plugins/java/lib'].collect { dir ->
+def sdk = files(['lib', 'lib/modules', 'plugins/java/lib', 'plugins/java/lib/modules',
+                 'plugins/jcef-plugin/lib', 'plugins/jcef-plugin/lib/modules'].collect { dir ->
     fileTree(new File(ide, dir)) { include '*.jar' }
 })
 def classesDir = layout.buildDirectory.dir('atlas-classes')
 def sources = fileTree('src/main/kotlin') { include '**/*.kt' }
+// The class path exceeds the command line limit of Windows. kotlinc and java read their arguments from a file.
+def argumentFile = { String name, List<Object> values ->
+    def file = layout.buildDirectory.file("arguments/${name}.args").get().asFile
+    file.parentFile.mkdirs()
+    file.setText(values.collect { '"' + it.toString().replace('\\', '/') + '"' }.join('\n'), 'UTF-8')
+    return '@' + file
+}
 tasks.register('compilePlugin', JavaExec) {
     inputs.files(sources, sdk, compiler)
     outputs.dir(classesDir)
@@ -16,10 +24,10 @@ tasks.register('compilePlugin', JavaExec) {
     mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
     maxHeapSize = '1g'
     doFirst {
-        if (compiler.isEmpty() || sdk.isEmpty()) throw new GradleException('Set IDEA_HOME to IDEA 2024.3 with Java and Kotlin plugins.')
+        if (compiler.isEmpty() || sdk.isEmpty()) throw new GradleException('Set IDEA_HOME to IDEA 2026.3 with Java, JCEF and Kotlin plugins.')
         delete classesDir
-        args '-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', sdk.asPath, '-d', classesDir.get().asFile
-        args sources.files
+        args argumentFile('main', ['-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', sdk.asPath,
+            '-d', classesDir.get().asFile] + sources.files)
     }
 }
 tasks.register('pluginJar', Jar) {
@@ -40,41 +48,54 @@ tasks.withType(AbstractArchiveTask).configureEach {
 assemble.dependsOn buildPlugin
 
 // The integration test runs inside the IJ test platform, in an isolated IDE profile.
-repositories { mavenCentral() }
+def product = new groovy.json.JsonSlurper().parse(new File(ide, 'product-info.json'))
+repositories {
+    mavenCentral()
+    maven { url = 'https://www.jetbrains.com/intellij-repository/releases' }
+}
 configurations { fixture }
 dependencies {
     fixture 'junit:junit:4.13.2'
     fixture 'org.opentest4j:opentest4j:1.3.0'
+    ['test-framework', 'test-framework-core', 'test-framework-common'].each {
+        fixture("com.jetbrains.intellij.platform:$it:${product.buildNumber}") { transitive = false }
+    }
+    ['java-test-framework', 'java-test-framework-shared', 'java-test-framework-backend'].each {
+        fixture("com.jetbrains.intellij.java:$it:${product.buildNumber}") { transitive = false }
+    }
 }
 def testDeps = findProperty('testJars') ? fileTree(property('testJars')) { include '*.jar' } : configurations.fixture
-def testCp = files(sdk, fileTree(new File(ide,'lib/modules')) { include '*.jar' },
-        fileTree(new File(ide,'plugins/java/lib/modules')) { include '*.jar' }, testDeps, classesDir)
+// IDEA 2026.3 ships parts of the platform as plugins. The Java plugin needs them and only finds them on the class path.
+def platformPlugins = fileTree(new File(ide, 'plugins')) {
+    include 'xml-plugin/lib/*.jar', 'xml-plugin/lib/modules/*.jar'
+    include 'java-*-plugin/lib/*.jar', 'java-*-plugin/lib/modules/*.jar'
+    include 'platform-*-plugin/lib/*.jar', 'platform-*-plugin/lib/modules/*.jar'
+}
+def testCp = files(sdk, platformPlugins, testDeps, classesDir)
 def testOut = layout.buildDirectory.dir('atlas-tests')
 tasks.register('compileFixture', JavaExec) {
     dependsOn 'compilePlugin'
     classpath = compiler
     mainClass = 'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler'
     doFirst {
-        args '-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', testCp.asPath,
-            "-Xfriend-paths=${classesDir.get().asFile}", '-d', testOut.get().asFile, 'src/test/kotlin/AtlasTest.kt'
+        args argumentFile('test', ['-no-stdlib', '-no-reflect', '-jvm-target', '21', '-cp', testCp.asPath,
+            "-Xfriend-paths=${classesDir.get().asFile}", '-d', testOut.get().asFile, file('src/test/kotlin/AtlasTest.kt')])
     }
 }
-tasks.register('testPlugin', JavaExec) {
-    dependsOn 'compileFixture'
-    mainClass = 'org.junit.runner.JUnitCore'
-    args 'atlas.AtlasTest'
-    classpath = files(testCp,testOut, tasks.named("pluginJar"))
-    enableAssertions = true
-    systemProperties 'java.awt.headless':'true', 'idea.home.path':ide.absolutePath,
-        'idea.platform.prefix':'Idea', 'idea.load.plugins.id':'com.intellij.java',
+// Exec instead of JavaExec: Gradle would wrap the class path in a manifest jar, which the IDE class loader ignores.
+tasks.register('testPlugin', Exec) {
+    dependsOn 'compileFixture', 'pluginJar'
+    def runtime = ['jbr/bin/java.exe', 'jbr/bin/java', 'jbr/Contents/Home/bin/java'].collect { new File(ide, it) }.find { it.exists() }
+    def properties = ['java.awt.headless':'true', 'idea.home.path':ide.absolutePath,
+        
         'idea.force.use.core.classloader':'true', 'idea.classpath.index.enabled':'false',
         'java.system.class.loader':'com.intellij.util.lang.PathClassLoader',
-        'jna.boot.library.path':new File(ide,'lib/jna/amd64').absolutePath
-    ['config','plugins','system'].each { systemProperty "idea.${it}.path", layout.buildDirectory.dir("test-ide/$it").get().asFile.absolutePath }
-    ['java.lang','java.util','java.io','java.nio','java.net','java.lang.reflect','sun.nio.ch'].each {
-        jvmArgs "--add-opens=java.base/$it=ALL-UNNAMED"
-    }
-    ['java.awt','java.awt.event','java.awt.peer','javax.swing','javax.swing.text','sun.awt','sun.font','sun.swing'].each {
-        jvmArgs "--add-opens=java.desktop/$it=ALL-UNNAMED"
+        'jna.boot.library.path':new File(ide,'plugins/jna-plugin/lib/jna/amd64').absolutePath]
+    ['config','plugins','system'].each { properties["idea.${it}.path"] = layout.buildDirectory.dir("test-ide/$it").get().asFile.absolutePath }
+    def runtimePath = files(testCp, testOut, tasks.named('pluginJar'))
+    doFirst {
+        def opens = product.launch[0].additionalJvmArguments.findAll { it.startsWith('--add-opens') }
+        commandLine runtime ?: 'java', argumentFile('test-run', ['-ea'] + opens
+            + properties.collect { k, v -> "-D$k=$v" } + ['-cp', runtimePath.asPath, 'org.junit.runner.JUnitCore', 'atlas.AtlasTest'])
     }
 }

@@ -51,6 +51,12 @@ assert {'trim()','toLowerCase()','JSON · email'}<=up and 'mask()' not in up
 run('trace','--field','email',fail=True)
 run('report','--out','report.html')
 run('trace','--field',source,'--out','flow.html')
+# --open hands the page to the browser without asking for a file name. A recorder replaces the browser.
+Path('recorder.py').write_text('import sys;open("opened.txt","w").write(sys.argv[1])')
+Path('opened.txt').unlink(missing_ok=True)
+os.environ['BROWSER']=f'"{Path(sys.executable).as_posix()}" recorder.py %s'
+run('trace','--field',source,'--open')
+assert Path('opened.txt').read_text()==Path('.atlas/trace.html').resolve().as_uri()
 with tempfile.TemporaryDirectory(dir='.') as folder:
     tmp=Path(folder)
     idx=tmp/'index'

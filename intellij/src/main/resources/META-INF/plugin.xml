@@ -1,12 +1,13 @@
 <idea-plugin>
   <id>io.github.ccogit.codeatlas</id>
   <name>CodeAtlas</name>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <vendor>ccogit</vendor>
-  <idea-version since-build="243"/>
+  <idea-version since-build="263"/>
   <description>Local Java architecture, call graphs and field-level data flow with navigation to source.</description>
   <depends>com.intellij.modules.platform</depends>
   <depends>com.intellij.java</depends>
+  <depends optional="true" config-file="codeatlas-jcef.xml">com.intellij.modules.jcef</depends>
   <extensions defaultExtensionNs="com.intellij">
     <toolWindow id="CodeAtlas" anchor="bottom" factoryClass="atlas.AtlasWindow"/>
   </extensions>

@@ -1,9 +1,11 @@
 package atlas
 
 import com.google.gson.Gson
+import com.intellij.ide.BrowserUtil
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.application.*
+import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.editor.event.DocumentEvent
 import com.intellij.openapi.editor.event.DocumentListener
 import com.intellij.openapi.editor.EditorFactory
@@ -16,13 +18,15 @@ import com.intellij.openapi.wm.*
 import com.intellij.psi.*
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.ui.content.ContentFactory
-import com.intellij.ui.jcef.*
 import com.intellij.util.Alarm
 import com.intellij.util.concurrency.AppExecutorUtil
 import java.awt.BorderLayout
 import java.awt.FlowLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
 import javax.swing.*
 
 private const val NAME = "CodeAtlas"
@@ -96,8 +100,14 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
     private var disposed = false
     private var pending: java.util.concurrent.Future<*>? = null
     private var locations: Map<String, Location> = emptyMap()
-    private val browser = if (JBCefApp.isSupported()) JBCefBrowser() else null
-    private val query = browser?.let { JBCefJSQuery.create(it) }
+    private var viewer: Viewer? = null
+    private var latest: Report? = null
+    private var requested = false
+    private val external = JButton("Im Browser öffnen").apply {
+        isEnabled = false
+        toolTipText = "Zeigt den aktuellen Graphen sofort im Standardbrowser"
+        addActionListener { openInBrowser() }
+    }
     private val list = JList<String>()
     private var keys: List<String> = emptyList()
     private val template = javaClass.getResourceAsStream("/viewer.html")!!.bufferedReader().use { it.readText() }
@@ -106,25 +116,23 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
         val toolbar = JPanel(FlowLayout(FlowLayout.LEFT))
         toolbar.add(JButton("Architektur").apply { addActionListener { request(null, null) } })
         toolbar.add(JButton("Aktualisieren").apply { addActionListener { refresh() } })
+        toolbar.add(external)
         toolbar.add(auto)
         toolbar.add(status)
         add(toolbar, BorderLayout.NORTH)
-        if (browser != null && query != null) {
-            Disposer.register(this, browser)
-            Disposer.register(this, query)
-            query.addHandler { id ->
-                ApplicationManager.getApplication().invokeLater { navigate(id) }
-                null
-            }
-            add(browser.component, BorderLayout.CENTER)
-        } else {
-            add(JScrollPane(list), BorderLayout.CENTER)
-            list.addMouseListener(object : MouseAdapter() {
-                override fun mouseClicked(e: MouseEvent) {
-                    if (e.clickCount == 2) keys.getOrNull(list.selectedIndex)?.let { navigate(it) }
-                }
-            })
+        viewer = try {
+            EmbeddedViewer.create(this, ::navigate)
+        } catch (error: LinkageError) {
+            // The JCEF plugin is disabled or missing. Graphs open in the external browser instead.
+            Logger.getInstance(Explorer::class.java).warn("CodeAtlas: no embedded browser", error)
+            null
         }
+        add(viewer?.component ?: JScrollPane(list), BorderLayout.CENTER)
+        list.addMouseListener(object : MouseAdapter() {
+            override fun mouseClicked(e: MouseEvent) {
+                if (e.clickCount == 2) keys.getOrNull(list.selectedIndex)?.let { navigate(it) }
+            }
+        })
         EditorFactory.getInstance().eventMulticaster.addDocumentListener(object : DocumentListener {
             override fun documentChanged(event: DocumentEvent) {
                 val file = FileDocumentManager.getInstance().getFile(event.document) ?: return
@@ -151,6 +159,7 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
     fun request(pointer: SmartPsiElementPointer<out PsiElement>?, name: String?) {
         selected = pointer
         module = name
+        requested = true
         refresh()
     }
 
@@ -175,15 +184,37 @@ private class Explorer(val project: Project) : JPanel(BorderLayout()), Disposabl
     private fun showReport(report: Report) {
         locations = report.locations
         status.text = report.summary
-        if (browser != null && query != null) {
-            val js = query.inject("id")
-            val html = template.replace("/*IDE_BRIDGE*/", "window.atlasOpen = function(id){ $js };")
-                .replace("/*GRAPH*/", report.json)
-            browser.loadHTML(html)
+        latest = report
+        external.isEnabled = true
+        val embedded = viewer
+        if (embedded != null) {
+            embedded.render(page(report))
         } else {
-            status.text += " · JCEF fehlt – Doppelklick öffnet Quelltext"
+            status.text += " · Ohne JCEF: Graph im Browser, Doppelklick öffnet Quelltext"
             keys = locations.keys.toList()
             list.setListData(keys.map { report.labels[it] ?: it }.toTypedArray())
+            // Only an explicit request opens a browser tab, never the rescan after an edit.
+            if (requested) openInBrowser()
+        }
+        requested = false
+    }
+
+    private fun page(report: Report) = template.replace("/*GRAPH*/", report.json)
+
+    /** One file per project in the IDE cache, so reloading the tab shows the latest opened graph. */
+    private fun openInBrowser() {
+        val report = latest ?: return
+        AppExecutorUtil.getAppExecutorService().execute {
+            try {
+                val file = Path.of(PathManager.getSystemPath(), "codeatlas", project.locationHash + ".html")
+                Files.createDirectories(file.parent)
+                Files.writeString(file, page(report))
+                BrowserUtil.browse(file)
+            } catch (error: IOException) {
+                ApplicationManager.getApplication().invokeLater {
+                    if (!disposed) status.text = "Browser-Ansicht fehlgeschlagen: ${error.message}"
+                }
+            }
         }
     }
 
