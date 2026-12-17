@@ -7,10 +7,10 @@ import org.springframework.http.ResponseEntity;
 @RestController
 @RequestMapping("/policies")
 public class PolicyController {
-    private final PolicyRepository policies;
-    public PolicyController(PolicyRepository policies) { this.policies = policies; }
+    private final VertragRepository vertraege;
+    public PolicyController(VertragRepository vertraege) { this.vertraege = vertraege; }
     @GetMapping("/{number}")
-    public ResponseEntity<Policy> policy(@PathVariable String number) {
-        return ResponseEntity.of(policies.findById(number));
+    public ResponseEntity<Vertrag> policy(@PathVariable String number) {
+        return ResponseEntity.of(vertraege.findById(number));
     }
 }

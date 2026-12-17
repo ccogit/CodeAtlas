@@ -1,6 +1,6 @@
 package lab.migration.mapping;
 
-import lab.migration.domain.HostPolicy;
+import lab.migration.domain.*;
 import lab.migration.rules.*;
 import lab.migration.storage.*;
 import org.springframework.stereotype.Component;
@@ -11,29 +11,71 @@ public class PolicyAssembler {
     private final DateWindow dates = new DateWindow();
     private final TargetChecks target = new TargetChecks();
 
-    public Policy map(HostPolicy row) {
+    public Vertrag map(HostPolicy row) {
         input.validate(row);
-        Policy policy = new Policy();
-        policy.setPolicyNumber(PolicyNumberRule.apply(row.contractNo()));
-        policy.setHolderId(HolderIdRule.apply(row.customerNo()));
-        policy.setProduct(ProductRule.apply(row.lineCode()));
-        policy.setPlan(PlanRule.apply(policy.getProduct(), row.tariffCode()));
-        policy.setEffectiveDate(EffectiveDateRule.apply(row.startYmd()));
-        policy.setExpiryDate(ExpiryDateRule.apply(row.endYmd()));
-        policy.setStatus(StatusRule.apply(row.stateCode()));
-        policy.setInstallment(InstallmentRule.apply(row.premiumCents()));
-        policy.setPaymentsPerYear(PaymentsPerYearRule.apply(row.frequencyCode()));
-        policy.setCurrency(CurrencyRule.apply(row.currencyCode()));
-        policy.setInsuredSum(InsuredSumRule.apply(row.sumCents()));
-        policy.setDeductible(DeductibleRule.apply(row.excessCents()));
-        policy.setPostalCode(PostalCodeRule.apply(row.postal()));
-        policy.setCountry(CountryRule.apply(row.countryCode()));
-        policy.setBrokerId(BrokerIdRule.apply(row.agentNo()));
-        policy.setRevision(RevisionRule.apply(row.revisionNo()));
-        policy.setAnnualPremium(AnnualPremiumRule.apply(policy.getInstallment(), policy.getPaymentsPerYear()));
-        policy.setReviewRequired(ReviewRequiredRule.apply(policy.getStatus(), policy.getAnnualPremium()));
-        dates.validate(policy.getEffectiveDate(), policy.getExpiryDate());
-        target.validate(policy);
-        return policy;
+        Vertrag vertrag = vertrag(row.vertrag());
+        vertrag.setPartner(partner(row.partner()));
+        vertrag.setRisiko(risiko(row.risiko(), row.deckung(), row.selbstbeteiligung()));
+        vertrag.setBeitrag(beitrag(row.beitrag()));
+        vertrag.setVorgang(vorgang(row.vorgang(), vertrag.getStatus(), vertrag.getBeitrag()));
+        dates.validate(vertrag.getEffectiveDate(), vertrag.getExpiryDate());
+        target.validate(vertrag);
+        return vertrag;
+    }
+
+    private Vertrag vertrag(HostVertrag host) {
+        Vertrag vertrag = new Vertrag();
+        vertrag.setPolicyNumber(PolicyNumberRule.apply(host.contractNo()));
+        vertrag.setProduct(ProductRule.apply(host.lineCode()));
+        vertrag.setPlan(PlanRule.apply(vertrag.getProduct(), host.tariffCode()));
+        vertrag.setEffectiveDate(EffectiveDateRule.apply(host.startYmd()));
+        vertrag.setExpiryDate(ExpiryDateRule.apply(host.endYmd()));
+        vertrag.setStatus(StatusRule.apply(host.stateCode()));
+        return vertrag;
+    }
+
+    private Partner partner(HostPartner host) {
+        Partner partner = new Partner();
+        partner.setHolderId(HolderIdRule.apply(host.customerNo()));
+        partner.setBrokerId(BrokerIdRule.apply(host.agentNo()));
+        return partner;
+    }
+
+    private Risiko risiko(HostRisiko host, HostDeckung hostDeckung, HostSelbstbeteiligung hostSelbstbeteiligung) {
+        Risiko risiko = new Risiko();
+        risiko.setPostalCode(PostalCodeRule.apply(host.postal()));
+        risiko.setCountry(CountryRule.apply(host.countryCode()));
+        risiko.setDeckung(deckung(hostDeckung, hostSelbstbeteiligung));
+        return risiko;
+    }
+
+    private Deckung deckung(HostDeckung host, HostSelbstbeteiligung hostSelbstbeteiligung) {
+        Deckung deckung = new Deckung();
+        deckung.setInsuredSum(InsuredSumRule.apply(host.sumCents()));
+        deckung.setSelbstbeteiligung(selbstbeteiligung(hostSelbstbeteiligung));
+        return deckung;
+    }
+
+    private Selbstbeteiligung selbstbeteiligung(HostSelbstbeteiligung host) {
+        Selbstbeteiligung selbstbeteiligung = new Selbstbeteiligung();
+        selbstbeteiligung.setDeductible(DeductibleRule.apply(host.excessCents()));
+        return selbstbeteiligung;
+    }
+
+    private Beitrag beitrag(HostBeitrag host) {
+        Beitrag beitrag = new Beitrag();
+        beitrag.setInstallment(InstallmentRule.apply(host.premiumCents()));
+        beitrag.setPaymentsPerYear(PaymentsPerYearRule.apply(host.frequencyCode()));
+        beitrag.setCurrency(CurrencyRule.apply(host.currencyCode()));
+        beitrag.setAnnualPremium(AnnualPremiumRule.apply(beitrag.getInstallment(), beitrag.getPaymentsPerYear()));
+        return beitrag;
+    }
+
+    /** Das Prüfkennzeichen entsteht aus Vertragsstatus und Jahresbeitrag, gehört aber zum Vorgang. */
+    private Vorgang vorgang(HostVorgang host, String status, Beitrag beitrag) {
+        Vorgang vorgang = new Vorgang();
+        vorgang.setRevision(RevisionRule.apply(host.revisionNo()));
+        vorgang.setReviewRequired(ReviewRequiredRule.apply(status, beitrag.getAnnualPremium()));
+        return vorgang;
     }
 }

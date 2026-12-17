@@ -1,47 +1,70 @@
 package lab.migration.mapping;
 
 import lab.migration.domain.*;
-import lab.migration.storage.Policy;
+import lab.migration.storage.*;
 import java.util.List;
 
 public class TraceSnapshot {
-    public PolicyTrace inspect(HostPolicy row, Policy policy) {
-        return new PolicyTrace(policy.getPolicyNumber(), List.of(
-                new FieldEvidence("policy.policy_number", "VTR_NR", "PolicyNumberRule",
-                        row.contractNo(), String.valueOf(policy.getPolicyNumber())),
-                new FieldEvidence("policy.holder_id", "KD_NR", "HolderIdRule",
-                        row.customerNo(), String.valueOf(policy.getHolderId())),
-                new FieldEvidence("policy.product", "SPARTE", "ProductRule",
-                        row.lineCode(), String.valueOf(policy.getProduct())),
-                new FieldEvidence("policy.plan", "SPARTE + TARIF", "PlanRule",
-                        row.lineCode() + " | " + row.tariffCode(), String.valueOf(policy.getPlan())),
-                new FieldEvidence("policy.effective_date", "BEGINN", "EffectiveDateRule",
-                        row.startYmd(), String.valueOf(policy.getEffectiveDate())),
-                new FieldEvidence("policy.expiry_date", "ABLAUF", "ExpiryDateRule",
-                        row.endYmd(), String.valueOf(policy.getExpiryDate())),
-                new FieldEvidence("policy.status", "STATUS", "StatusRule",
-                        row.stateCode(), String.valueOf(policy.getStatus())),
-                new FieldEvidence("policy.installment", "BEITR_CT", "InstallmentRule",
-                        row.premiumCents(), String.valueOf(policy.getInstallment())),
-                new FieldEvidence("policy.payments_per_year", "ZAHL_W", "PaymentsPerYearRule",
-                        row.frequencyCode(), String.valueOf(policy.getPaymentsPerYear())),
-                new FieldEvidence("policy.currency", "WAEHR", "CurrencyRule",
-                        row.currencyCode(), String.valueOf(policy.getCurrency())),
-                new FieldEvidence("policy.insured_sum", "VSUM_CT", "InsuredSumRule",
-                        row.sumCents(), String.valueOf(policy.getInsuredSum())),
-                new FieldEvidence("policy.deductible", "SELB_CT", "DeductibleRule",
-                        row.excessCents(), String.valueOf(policy.getDeductible())),
-                new FieldEvidence("policy.postal_code", "PLZ", "PostalCodeRule",
-                        row.postal(), String.valueOf(policy.getPostalCode())),
-                new FieldEvidence("policy.country", "LAND", "CountryRule",
-                        row.countryCode(), String.valueOf(policy.getCountry())),
-                new FieldEvidence("policy.broker_id", "VERMIT", "BrokerIdRule",
-                        row.agentNo(), String.valueOf(policy.getBrokerId())),
-                new FieldEvidence("policy.revision", "AEND_NR", "RevisionRule",
-                        row.revisionNo(), String.valueOf(policy.getRevision())),
-                new FieldEvidence("policy.annual_premium", "BEITR_CT + ZAHL_W", "AnnualPremiumRule",
-                        row.premiumCents() + " | " + row.frequencyCode(), String.valueOf(policy.getAnnualPremium())),
-                new FieldEvidence("policy.review_required", "STATUS + BEITR_CT + ZAHL_W", "ReviewRequiredRule",
-                        row.stateCode() + " | " + row.premiumCents() + " | " + row.frequencyCode(), String.valueOf(policy.getReviewRequired()))));
+    public PolicyTrace inspect(HostPolicy row, Vertrag vertrag) {
+        Vorgang vorgang = vertrag.getVorgang();
+        Partner partner = vertrag.getPartner();
+        Risiko risiko = vertrag.getRisiko();
+        Beitrag beitrag = vertrag.getBeitrag();
+        Deckung deckung = risiko.getDeckung();
+        return new PolicyTrace(vertrag.getPolicyNumber(), List.of(
+                new FieldEvidence("vertrag.policy_number", "VERTRAG.VTR_NR", "PolicyNumberRule",
+                        row.vertrag().contractNo(),
+                        String.valueOf(vertrag.getPolicyNumber())),
+                new FieldEvidence("vertrag.product", "VERTRAG.SPARTE", "ProductRule",
+                        row.vertrag().lineCode(),
+                        String.valueOf(vertrag.getProduct())),
+                new FieldEvidence("vertrag.plan", "VERTRAG.SPARTE + VERTRAG.TARIF", "PlanRule",
+                        row.vertrag().lineCode() + " | " + row.vertrag().tariffCode(),
+                        String.valueOf(vertrag.getPlan())),
+                new FieldEvidence("vertrag.effective_date", "VERTRAG.BEGINN", "EffectiveDateRule",
+                        row.vertrag().startYmd(),
+                        String.valueOf(vertrag.getEffectiveDate())),
+                new FieldEvidence("vertrag.expiry_date", "VERTRAG.ABLAUF", "ExpiryDateRule",
+                        row.vertrag().endYmd(),
+                        String.valueOf(vertrag.getExpiryDate())),
+                new FieldEvidence("vertrag.status", "VERTRAG.STATUS", "StatusRule",
+                        row.vertrag().stateCode(),
+                        String.valueOf(vertrag.getStatus())),
+                new FieldEvidence("vorgang.revision", "VORGANG.AEND_NR", "RevisionRule",
+                        row.vorgang().revisionNo(),
+                        String.valueOf(vorgang.getRevision())),
+                new FieldEvidence("vorgang.review_required", "VERTRAG.STATUS + BEITRAG.BEITR_CT + BEITRAG.ZAHL_W", "ReviewRequiredRule",
+                        row.vertrag().stateCode() + " | " + row.beitrag().premiumCents() + " | " + row.beitrag().frequencyCode(),
+                        String.valueOf(vorgang.getReviewRequired())),
+                new FieldEvidence("partner.holder_id", "PARTNER.KD_NR", "HolderIdRule",
+                        row.partner().customerNo(),
+                        String.valueOf(partner.getHolderId())),
+                new FieldEvidence("partner.broker_id", "PARTNER.VERMIT", "BrokerIdRule",
+                        row.partner().agentNo(),
+                        String.valueOf(partner.getBrokerId())),
+                new FieldEvidence("risiko.postal_code", "RISIKO.PLZ", "PostalCodeRule",
+                        row.risiko().postal(),
+                        String.valueOf(risiko.getPostalCode())),
+                new FieldEvidence("risiko.country", "RISIKO.LAND", "CountryRule",
+                        row.risiko().countryCode(),
+                        String.valueOf(risiko.getCountry())),
+                new FieldEvidence("beitrag.installment", "BEITRAG.BEITR_CT", "InstallmentRule",
+                        row.beitrag().premiumCents(),
+                        String.valueOf(beitrag.getInstallment())),
+                new FieldEvidence("beitrag.payments_per_year", "BEITRAG.ZAHL_W", "PaymentsPerYearRule",
+                        row.beitrag().frequencyCode(),
+                        String.valueOf(beitrag.getPaymentsPerYear())),
+                new FieldEvidence("beitrag.currency", "BEITRAG.WAEHR", "CurrencyRule",
+                        row.beitrag().currencyCode(),
+                        String.valueOf(beitrag.getCurrency())),
+                new FieldEvidence("beitrag.annual_premium", "BEITRAG.BEITR_CT + BEITRAG.ZAHL_W", "AnnualPremiumRule",
+                        row.beitrag().premiumCents() + " | " + row.beitrag().frequencyCode(),
+                        String.valueOf(beitrag.getAnnualPremium())),
+                new FieldEvidence("deckung.insured_sum", "DECKUNG.VSUM_CT", "InsuredSumRule",
+                        row.deckung().sumCents(),
+                        String.valueOf(deckung.getInsuredSum())),
+                new FieldEvidence("selbstbeteiligung.deductible", "SELBSTBETEILIGUNG.SELB_CT", "DeductibleRule",
+                        row.selbstbeteiligung().excessCents(),
+                        String.valueOf(deckung.getSelbstbeteiligung().getDeductible()))));
     }
 }

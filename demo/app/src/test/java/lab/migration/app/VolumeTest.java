@@ -16,7 +16,7 @@ class VolumeTest {
         var mapper = new PolicyAssembler();
         try (var lines = Files.lines(path)) {
             Assertions.assertEquals(120, lines.skip(1).map(decoder::decode).map(mapper::map)
-                    .map(p -> p.getPolicyNumber()).distinct().count());
+                    .map(vertrag -> vertrag.getPolicyNumber()).distinct().count());
         }
         Assertions.assertThrows(FileAlreadyExistsException.class, () -> new VolumeGenerator().write(path, 10));
     }

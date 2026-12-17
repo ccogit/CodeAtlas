@@ -11,15 +11,15 @@ import java.util.ArrayList;
 public class JobRunner {
     private final JobLauncher launcher;
     private final Job job;
-    private final PolicyRepository policies;
+    private final VertragRepository vertraege;
     private final RejectRepository rejects;
     private final OutboxRepository outbox;
     private final RunLedger ledger;
-    public JobRunner(JobLauncher launcher, Job job, PolicyRepository policies, RejectRepository rejects,
+    public JobRunner(JobLauncher launcher, Job job, VertragRepository vertraege, RejectRepository rejects,
                      OutboxRepository outbox, RunLedger ledger) {
         this.launcher = launcher;
         this.job = job;
-        this.policies = policies;
+        this.vertraege = vertraege;
         this.rejects = rejects;
         this.outbox = outbox;
         this.ledger = ledger;
@@ -32,14 +32,14 @@ public class JobRunner {
         attempts.add(first);
         if (restart && first.getStatus() == BatchStatus.FAILED) {
             System.out.println("Restart jobInstance=" + first.getJobInstance().getInstanceId()
-                    + " committed=" + policies.count());
+                    + " committed=" + vertraege.count());
             attempts.add(launcher.run(job, params));
         }
         var last = attempts.getLast();
         if (last.getStatus() != BatchStatus.COMPLETED)
             throw new IllegalStateException("Migration failed", last.getAllFailureExceptions().getFirst());
         var result = new RunSummary(last.getStatus().name(), new StepTotals().sum(attempts),
-                policies.count(), rejects.count(), outbox.countBySentTrue());
+                vertraege.count(), rejects.count(), outbox.countBySentTrue());
         ledger.finish(result);
         return result;
     }

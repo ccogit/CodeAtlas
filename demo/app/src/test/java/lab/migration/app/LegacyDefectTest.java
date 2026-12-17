@@ -1,6 +1,6 @@
 package lab.migration.app;
 
-import lab.migration.storage.Policy;
+import lab.migration.storage.*;
 import java.math.BigDecimal;
 import lab.migration.rules.*;
 import org.junit.jupiter.api.*;
@@ -8,11 +8,13 @@ import org.junit.jupiter.api.*;
 class LegacyDefectTest {
     @Test
     void deliberatelyWrongLegacyRuleCannotReplaceCurrentRule() {
-        Policy p = new Policy();
-        p.setInstallment(new BigDecimal("400.00"));
-        p.setPaymentsPerYear(1);
-        Assertions.assertTrue(new LegacyRate().flag(p));
+        Beitrag beitrag = new Beitrag();
+        Vertrag vertrag = new Vertrag();
+        vertrag.setBeitrag(beitrag);
+        beitrag.setInstallment(new BigDecimal("400.00"));
+        beitrag.setPaymentsPerYear(1);
+        Assertions.assertTrue(new LegacyRate().flag(vertrag));
         Assertions.assertFalse(ReviewRequiredRule.apply("ACTIVE",
-                AnnualPremiumRule.apply(p.getInstallment(), p.getPaymentsPerYear())));
+                AnnualPremiumRule.apply(beitrag.getInstallment(), beitrag.getPaymentsPerYear())));
     }
 }

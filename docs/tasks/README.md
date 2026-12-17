@@ -8,17 +8,19 @@ Work items. Diese Datei beschreibt, was für **alle** Epics gilt.
 
 ## 1. Ausgangslage
 
-<Was gibt es heute? Welche Dateien, Klassen, Abläufe sind betroffen?>
+CodeAtlas analysiert Java-Quellcode lokal: CLI (`codeatlas`, `Atlas.java`, `graph.py`, `viewer.html`), natives
+IntelliJ-Plugin (`intellij/`) und eine Spring-Batch-Demo zur Vertragsmigration (`demo/`) als Analysebeispiel.
 
 ## 2. Ziel
 
-<Was soll am Ende gelten? In zwei bis fünf Sätzen.>
+CLI und Plugin liefern nachvollziehbare Attributpfade mit Fundstellen. Die Demo bleibt ausführbar, und ihre
+Feldmatrix `demo/lineage.csv` stimmt exakt mit den statisch gefundenen Quellen überein.
 
 ## 3. Feste Bedingungen (nicht ändern)
 
-- <Projektverbote>
+- Kein Netzwerkzugriff und keine KI im Scanner, keine Python-Pakete für die CLI.
 - Keine Secrets, keine echten Kundendaten in Code, Tests oder Dokumentation.
-- <Was sonst nie angefasst wird.>
+- Referenzwerte (`demo/lineage.csv`, `demo/evidence/`) nur nach fachlicher Prüfung ändern.
 
 ## 4. Regeln für Contractors
 
@@ -37,7 +39,7 @@ Work items. Diese Datei beschreibt, was für **alle** Epics gilt.
    ausführt; Fehler meldet er im Chat. Tests zu jeder Änderung.
 5. **Aktuell bleiben.** Regelmäßig `origin/main` in den Branch mergen (kein Force-Push, kein Rebase nach dem
    ersten Push), Konflikte selbst lösen.
-6. **Grenzen.** <Projektverbote>. Keine Secrets, keine echten Kundendaten. Nichts außerhalb des Umfangs ändern;
+6. **Grenzen.** Abschnitt 3 gilt. Keine Secrets, keine echten Kundendaten. Nichts außerhalb des Umfangs ändern;
    gemeinsame Dateien (diese Datei, Changelog, zentrale Konfiguration) pflegt der Coordinator. Auffälliges
    außerhalb des Umfangs steht in der Ergebnisdatei unter „Beobachtungen“.
 7. **Durcharbeiten.** Ohne Rückfrage ein Work item nach dem anderen. Bei einer echten Blockade die Annahme in
@@ -57,8 +59,7 @@ Work items. Diese Datei beschreibt, was für **alle** Epics gilt.
 | blocked by | das Epic wartet auf ein anderes (Link „blocks“ in Jira) |
 | Contractor | externe KI, die ein Epic umsetzt |
 | Coordinator | schneidet, vergibt, prüft, merged und pflegt Jira |
-| <Begriff> | <Bedeutung> |
 
 ## 6. Acceptance über alle Epics
 
-1. <Prüfbarer Zustand nach allen Epics.>
+1. Qualitätsbefehl grün, Feldvergleich 18 von 18.

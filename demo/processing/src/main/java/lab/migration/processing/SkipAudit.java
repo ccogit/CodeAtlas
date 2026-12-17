@@ -11,6 +11,6 @@ public class SkipAudit implements SkipListener<HostLine, MappedPolicy> {
     public SkipAudit(RejectStore store) { this.store = store; }
 
     public void onSkipInProcess(HostLine item, Throwable cause) {
-        store.record(new RejectedPolicy(item.line(), item.policy().contractNo(), cause.getMessage()));
+        store.record(new RejectedPolicy(item.line(), item.policy().vertrag().contractNo(), cause.getMessage()));
     }
 }
